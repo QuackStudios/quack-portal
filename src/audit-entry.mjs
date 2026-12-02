@@ -114,9 +114,11 @@ export async function openAuditReview(root,org,id,back) {
       }));
       contact.append(feedback);
     }
-    if (['requested','generating','dispatch_exhausted'].includes(draft.status)) {
+    if (['requested','pending_evidence','generating','dispatch_exhausted'].includes(draft.status)) {
       frame(root,'Agency audit desk',link('Back to audit desk',back));
-      root.append(add(el('main','review-main'),title(draft.name),p(states[draft.status]||'The analysis reached its retry limit.'),
+      root.append(add(el('main','review-main'),title(draft.name),p(draft.status==='pending_evidence'?
+        'Pending evidence. The request is saved and will wait for automated evidence collection.':
+        states[draft.status]||'The analysis reached its retry limit.'),
         ...(contact?[contact]:[])));
       return;
     }

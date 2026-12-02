@@ -27,6 +27,7 @@ const environment = z.object({
   CRM_AUDIT_HIGHLEVEL_TOKEN: z.string().regex(/^[\x21-\x7e]{12,4096}$/).optional(),
   AUDIT_REQUEST_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   AUDIT_INTAKE_ENABLED: z.enum(['true','false']).optional(),
+  AUDIT_EVIDENCE_MODE: z.enum(['paused','owned']).default('paused'),
   AUDIT_CONTROLLED_TEST_EMAIL: z.string().trim().pipe(z.email()).transform(value=>value.toLowerCase()).optional(),
   AUDIT_MAKE_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   AUDIT_CRM_ORG_ID: z.uuid().optional(),

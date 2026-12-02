@@ -6,7 +6,7 @@ import type { Config } from './config.js';
 import { clientReport, delivery, deliveryImages, edits, parseReport } from './audit-contract.js';
 import { auditShareRoutes } from './audit-shares.js';
 import { auditEmailPreview, auditMailHistory, auditMailMode, auditMailProviderRecipient, deliverAuditMail } from './audit-mail.js';
-import { wakeAuditMake } from './audit-workflow.js';
+import { auditEvidenceAllowed, auditEvidenceSql, wakeAuditMake } from './audit-workflow.js';
 import { prospectAuditOrg, prospectAuditSite } from './audit-scope.js';
 import { agencyRole, audit, authorise, forbidden, HttpError, missing, orgParams, resourceParams, scope, transaction, uuid,
   type Database, type Transaction } from './core.js';
@@ -57,23 +57,27 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
       await scope(db,'user_id',user.id);
       if (!await agencyRole(db,user.id)) throw forbidden();
       const {rows}=await db.query('select * from quack.agency_audit_desk($1,$2,$3,$4)',[status??null,q,sort==='oldest',(page-1)*50]);
-      return {audits:rows.slice(0,50),hasMore:rows.length>50,prospectOrgId:prospectAuditOrg};
+      const audits=rows.slice(0,50).map(row=>row.status==='requested'&&
+        !auditEvidenceAllowed(env,row.id,row.website_url,row.email)?{...row,status:'pending_evidence'}:row);
+      return {audits,hasMore:rows.length>50,prospectOrgId:prospectAuditOrg};
     });
   });
   const requestRoute=apiRoot+'/audit-review/:id/request';
   app.post(requestRoute+'/retry',async request=>{
     const {org,id}=resourceParams.parse(request.params);
+    const evidence=auditEvidenceSql(env,1);
     const changed=await access(request,org,true,async (db,user)=>{
       if(org!==prospectAuditOrg) throw missing();
       const result=await db.query(`update quack.website_audit_requests r set dispatched_at=null,dispatched_count=0 where id=$1
+        and ${evidence.where}
         and archived_at is null and ((r.dispatched_at is null and not exists(select 1 from quack.website_audit_drafts d
           where (d.org_id,d.id)=(r.org_id,r.id) and d.status in ('draft','approved')))
         or exists(select 1 from quack.website_audit_drafts d where (d.org_id,d.id)=(r.org_id,r.id)
            and d.status='failed' and d.updated_at>=coalesce(r.dispatched_at,r.created_at))
         or r.dispatched_at<now()-interval '30 minutes' and not exists
            (select 1 from quack.website_audit_drafts d where (d.org_id,d.id)=(r.org_id,r.id) and d.status in ('draft','approved')))
-        returning id`,[id]);
-      if(!result.rowCount) throw new HttpError(409,'audit_retry_unavailable','The request has no pending, failed or expired generation attempt to retry.');
+        returning id`,[id,...evidence.params]);
+      if(!result.rowCount) throw new HttpError(409,'audit_retry_unavailable','Generation is unavailable for this request.');
       await audit(db,org,user,'website_audit.requeued',id);
       return true;
     });
@@ -218,7 +222,8 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
         const intake=details?{...details,acknowledgement,canArchive:await agencyRole(db,user)==='agency_admin'}:null;
         const {rows:[row]} = await db.query('select payload,revision,name,' + (internal ? 'status,stage' : "'approved' as status,null as stage") +
           ' from quack.' + table + ' where org_id=$1 and id=$2',[org,id]);
-        if (!row && intake) return {status:!intake.dispatchedAt?'requested':
+        if (!row && intake) return {status:!intake.dispatchedAt?
+          (auditEvidenceAllowed(env,id,intake.websiteUrl,intake.email)?'requested':'pending_evidence'):
           intake.attempts>=5&&Date.now()-Number(intake.dispatchedAt)>1_800_000?'dispatch_exhausted':'generating',name:intake.name,intake};
         if (!row || (preview && row.status !== 'draft')) throw missing();
         if (row.status === 'failed') return { status:row.status,name:row.name,stage:row.stage,intake };

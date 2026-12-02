@@ -349,7 +349,7 @@ export function auditList(ctx,agency) {
     const href=agency?'#audit-desk/'+encodeURIComponent(row.org_id)+'/'+id:
       '/orgs/'+encodeURIComponent(ctx.org.id)+'/audits/'+(row.linked?'linked/':'')+id;
     const status=(!agency||row.status==='approved'&&row.org_id!==result.prospectOrgId)?'Approved':
-      row.status==='approved'?'Approved · awaiting send':states[row.status];
+      row.status==='approved'?'Approved · awaiting send':row.status==='pending_evidence'?'Pending evidence':states[row.status];
     return '<tr><th scope="row">'+e(row.name)+(agency&&row.email?'<small>'+e(row.email)+'</small>':'')+'</th>'+
       (agency?'<td>'+e(row.website_url||'—')+'</td>':'')+'<td>'+badge(status||'Unavailable',row.status==='failed'?'red':row.status==='sent'?'green':'muted')+
       '</td><td>'+e(new Date(row.updated_at).toLocaleDateString('en-AU',{timeZone:ctx.org.timezone}))+
@@ -357,7 +357,7 @@ export function auditList(ctx,agency) {
   }).join('');
   const search=agency?'<form class="filter-bar" data-form="audit-filters"><label class="search">'+icon('search',16)+
     '<input type="search" name="q" aria-label="Search audits" placeholder="Search audits" maxlength="120" value="'+e(filters.q)+'"></label>'+
-    '<label class="select-shell"><select name="status" aria-label="Audit status">'+select([['','All active statuses'],...Object.entries(states)],filters.status??'')+
+    '<label class="select-shell"><select name="status" aria-label="Audit status">'+select([['','All active statuses'],...Object.entries({...states,requested:'Unclaimed requests'})],filters.status??'')+
     '</select></label><label class="select-shell"><select name="sort" aria-label="Sort audits">'+select([['newest','Newest first'],['oldest','Oldest first']],filters.sort??'newest')+
     '</select></label><button class="button">Apply filters</button></form>':'';
   const table='<div class="table-wrap"><table><thead><tr><th>Report or request</th>'+(agency?'<th>Website</th>':'')+

@@ -23,7 +23,7 @@ import { criteria } from '../src/audit-model.mjs';
 import { prospectAuditOrg, prospectAuditSite } from '../build/server/audit-scope.js';
 import { isPublicAuditPath } from '../build/server/audit-origin.js';
 import { recoverAuditMail } from '../build/server/audit-mail.js';
-import { recoverAuditMakeWakes, runAuditCrm } from '../build/server/audit-workflow.js';
+import { recoverAuditMakeWakes, runAuditCrm, wakeAuditMake } from '../build/server/audit-workflow.js';
 import { auditEmailPreview, legacyAuditEmail } from '../build/server/audit-email-template.js';
 
 const env=config({ NODE_ENV:'test',DATABASE_URL:'test',
@@ -613,7 +613,7 @@ test('Make wake sends only the versioned request ID and keeps a failed wake reco
   const path='/api/audit-workflow/';
   const id='40000000-0000-4000-8000-000000000100';
   const payload={id,firstName:'Wake',lastName:'Test',businessName:'Example',email:'wake@example.invalid',
-    phone:'0400000010',websiteUrl:'https://example.com/',consent:{auditContact:true,privacyNoticeVersion:'v1'}};
+    phone:'0400000010',websiteUrl:'https://quackstudios.com.au/',consent:{auditContact:true,privacyNoticeVersion:'v1'}};
   let wakes=0;
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     assert.equal(url,configured.AUDIT_MAKE_WAKE_URL);
@@ -632,7 +632,7 @@ test('Make wake sends only the versioned request ID and keeps a failed wake reco
   await pg.query("update quack.website_audit_requests set make_wake_at=now()-interval '31 seconds' where id=$1",[id]);
   assert.deepEqual((await call('POST',review+'/request/retry','agency')).json(),{status:'queued',wakeAccepted:true});
   assert.equal((await call('GET',review,'agency')).json().intake.makeWakeState,'accepted');
-  const recoveryConfig={...configured,auditProductionHost:true,auditIntakeEnabled:true};
+  const recoveryConfig={...configured,auditProductionHost:true,auditIntakeEnabled:true,AUDIT_EVIDENCE_MODE:'owned'};
   assert.equal((await recoverAuditMakeWakes(pgPool(pg),recoveryConfig)).status,'idle');
   const ageWake=()=>pg.query("update quack.website_audit_requests set make_wake_at=now()-interval '6 minutes' where id=$1",[id]);
   await ageWake();
@@ -647,23 +647,67 @@ test('Make wake sends only the versioned request ID and keeps a failed wake reco
   assert.equal(wakes,3);
 });
 
+test('public production intake acknowledges pending evidence and dispatches only the owned site',async t=>{
+  const settings=config({...stagingMailSettings,PORTAL_ORIGIN:'https://portal.quackstudios.com.au',
+    AUDIT_EMAIL_MODE:'live',AUDIT_INTAKE_ENABLED:'true',AUDIT_EVIDENCE_MODE:'owned',AUDIT_INGEST_KEY:'19'.repeat(32),
+    AUDIT_MAKE_WAKE_URL:'https://hook.eu2.make.com/example-hook',AUDIT_MAKE_WAKE_KEY:'mock-protected-wake-key'});
+  const mails=[],wakes=[];
+  t.mock.method(globalThis,'fetch',async(input,init)=>{
+    if(String(input)===settings.AUDIT_MAKE_WAKE_URL) {
+      wakes.push(JSON.parse(init.body).auditId);
+      return new Response(null,{status:204});
+    }
+    assert.equal(new URL(input).origin,'https://api.resend.com');
+    mails.push(JSON.parse(init.body).to);
+    return Response.json({id:'fixture-'+mails.length});
+  });
+  const {call,pg}=await fixture(t,{crm:settings});
+  const path='/api/audit-workflow/';
+  const body={id:'40000000-0000-4000-8000-000000000102',firstName:'Public',lastName:'Request',businessName:'Example',
+    email:'audits@example.com',phone:'0400000020',websiteUrl:'https://example.com/',consent:{auditContact:true,privacyNoticeVersion:'v1'}};
+  const submit=payload=>call('POST',path+'requests',null,payload,{authorization:'Bearer '+settings.AUDIT_REQUEST_KEY});
+  const claim=payload=>call('POST',path+'claim',null,payload,{authorization:'Bearer '+settings.AUDIT_MAKE_KEY});
+  assert.equal((await submit(body)).statusCode,201);
+  assert.equal((await submit(body)).statusCode,200);
+  assert.equal((await submit({...body,id:'40000000-0000-4000-8000-000000000103'})).statusCode,409);
+  assert.equal(mails.length,1);
+  const review='/api/orgs/'+prospectAuditOrg+'/audit-review/'+body.id;
+  assert.equal((await call('GET','/api/agency/audits','agency')).json().audits[0].status,'pending_evidence');
+  const details=(await call('GET',review,'agency')).json();
+  assert.equal(details.status,'pending_evidence');
+  assert.equal(details.intake.acknowledgement.state,'accepted');
+  assert.equal((await call('POST',review+'/request/retry','agency')).statusCode,409);
+  assert.equal((await claim({})).json().request,null);
+  assert.equal((await claim({auditId:body.id})).json().request,null);
+  assert.equal((await recoverAuditMakeWakes(pgPool(pg),settings)).status,'idle');
+  assert.deepEqual(wakes,[]);
+  const owned={...body,id:'40000000-0000-4000-8000-000000000104',websiteUrl:'https://quackstudios.com.au/'};
+  assert.equal((await submit(owned)).statusCode,201);
+  assert.deepEqual(wakes,[owned.id]);
+  assert.equal((await claim({})).json().request.auditId,owned.id);
+  assert.equal(await wakeAuditMake(pgPool(pg),{...settings,AUDIT_EVIDENCE_MODE:'paused'},body.id),true);
+  assert.deepEqual(wakes,[owned.id]);
+});
+
 test('production CRM preflight verifies the dedicated credential and pinned pipeline with writes disabled',async t=>{
   const settings={...stagingMailSettings,PORTAL_ORIGIN:'https://portal.example.com',AUDIT_EMAIL_MODE:'disabled',
     CRM_AUDIT_WRITE_LOCATION:'locA',CRM_AUDIT_WRITE_PIPELINE:'sales',CRM_AUDIT_HIGHLEVEL_TOKEN:'separate-audit-token-A',
     CRM_HIGHLEVEL_CREDENTIALS:JSON.stringify(crmFixture.crmCredentials)};
   const {state}=testCrmProvider(t);
-  const inactive=config(settings);
-  assert.throws(()=>config({...settings,CRM_AUDIT_WRITE_MODE:'live',CRM_AUDIT_WRITE_PIPELINE:undefined}),/pipeline/);
   const ingestKey='19'.repeat(32);
+  const inactive=config({...settings,PORTAL_ORIGIN:'https://portal.quackstudios.com.au',AUDIT_INGEST_KEY:ingestKey,
+    AUDIT_CONTROLLED_TEST_EMAIL:'claim@example.invalid',AUDIT_MAKE_WAKE_URL:'https://hook.eu2.make.com/example-hook',
+    AUDIT_MAKE_WAKE_KEY:'mock-protected-wake-key'});
+  assert.throws(()=>config({...settings,CRM_AUDIT_WRITE_MODE:'live',CRM_AUDIT_WRITE_PIPELINE:undefined}),/pipeline/);
   const {call,pg}=await fixture(t,{crm:{...inactive,AUDIT_INGEST_KEY:ingestKey}});
   const closed=await call('POST','/api/audit-workflow/requests',null,{},
     {authorization:'Bearer '+inactive.AUDIT_REQUEST_KEY});
   assert.equal(closed.statusCode,503);
   assert.equal(closed.json().error.code,'audit_intake_closed');
   assert.throws(()=>config({...settings,AUDIT_INTAKE_ENABLED:'true'}),/Opening production audit intake/);
-  const id='40000000-0000-4000-8000-000000000099';
+  const id='3568c76b-c6bc-49a9-9933-afcc3c8fbf03';
   await pg.query('insert into quack.website_audit_requests(id,name,email,website_url,body_hash) values($1,$2,$3,$4,$5)',
-    [id,'Claimed audit','claim@example.invalid','https://example.com/','7'.repeat(64)]);
+    [id,'Claimed audit','claim@example.invalid','https://quackstudios.com.au/','7'.repeat(64)]);
   const ingestion='/api/orgs/'+prospectAuditOrg+'/audit-ingest/'+prospectAuditSite+'/'+id;
   const failure={status:'failed',failure_stage:'validation'};
   const deliver=()=>call('POST',ingestion,null,failure,{authorization:'Bearer '+ingestKey});

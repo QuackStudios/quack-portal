@@ -33,14 +33,34 @@ const recoverableMakeWake=`archived_at is null and dispatched_at is null
   and created_at>now()-interval '1 day' and make_wake_attempts<5
   and (make_wake_at is null or make_wake_at<now()-interval '5 minutes')`;
 
+export function auditEvidenceGate(env:Config) {
+  return {unrestricted:!env.auditProductionHost,
+    owned:env.AUDIT_EVIDENCE_MODE==='owned'&&env.auditIntakeEnabled,
+    reservedEmail:!env.auditIntakeEnabled?env.AUDIT_CONTROLLED_TEST_EMAIL??null:null};
+}
+export function auditEvidenceAllowed(env:Config,auditId:string,websiteUrl:string,email:string) {
+  const gate=auditEvidenceGate(env);
+  return gate.unrestricted||websiteUrl===controlledAuditWebsite&&
+    (gate.owned||auditId===controlledAuditId&&gate.reservedEmail===email);
+}
+// The same policy is applied atomically before waking or claiming an audit.
+export function auditEvidenceSql(env:Config,offset=0) {
+  const gate=auditEvidenceGate(env);
+  const params=[gate.unrestricted,controlledAuditWebsite,gate.owned,controlledAuditId,gate.reservedEmail];
+  const [all,website,owned,reserved,email]=params.map((_,index)=>'$'+(offset+index+1));
+  return {params,where:`(${all}::boolean or website_url=${website} and
+    (${owned}::boolean or id=${reserved}::uuid and email=${email}))`};
+}
 export async function wakeAuditMake(pool:Database,env:Config,auditId:string,recovering=false) {
   if(!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY) return false;
+  const evidence=auditEvidenceSql(env,2);
   const {rows:[job]}=await auditScope(pool,db=>db.query<{make_wake_attempts:number}>(`update quack.website_audit_requests
     set make_wake_at=now(),make_wake_attempts=make_wake_attempts+1,make_wake_state='sending'
     where id=$1 and archived_at is null and dispatched_at is null
       and (make_wake_at is null or make_wake_at<now()-interval '30 seconds')
       and (not $2::boolean or (${recoverableMakeWake}))
-    returning make_wake_attempts`,[auditId,recovering]));
+      and ${evidence.where}
+    returning make_wake_attempts`,[auditId,recovering,...evidence.params]));
   if(!job) return true;
   let accepted=false;
   try {
@@ -54,11 +74,12 @@ export async function wakeAuditMake(pool:Database,env:Config,auditId:string,reco
   return accepted;
 }
 export async function recoverAuditMakeWakes(pool:Database,env:Config) {
-  if(!env.auditProductionHost||!env.auditIntakeEnabled||!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY) {
+  if(!env.auditProductionHost||!auditEvidenceGate(env).owned||!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY) {
     return {status:'disabled'};
   }
+  const evidence=auditEvidenceSql(env);
   const {rows}=await auditScope(pool,db=>db.query<{id:string}>(`select id from quack.website_audit_requests
-    where ${recoverableMakeWake} order by created_at,id limit 5`));
+    where ${recoverableMakeWake} and ${evidence.where} order by created_at,id limit 5`,evidence.params));
   const results=await Promise.all(rows.map(({id})=>wakeAuditMake(pool,env,id,true)));
   return {status:results.includes(false)?'wake_failed':results.length?'wake_accepted':'idle'};
 }
@@ -114,7 +135,9 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
     });
     if(inserted) {
       const fields={auditId:body.id,mode:mailMode};
-      const downstream=Promise.allSettled([deliverAuditMail(pool,env,body.id,'acknowledgement'),wakeAuditMake(pool,env,body.id)]).then(([mail,wake])=>{
+      const dispatch=auditEvidenceAllowed(env,body.id,body.websiteUrl,body.email);
+      const downstream=Promise.allSettled([deliverAuditMail(pool,env,body.id,'acknowledgement'),
+        dispatch?wakeAuditMake(pool,env,body.id):Promise.resolve(true)]).then(([mail,wake])=>{
         if(mail.status==='fulfilled') log(request,'info',{...fields,...mail.value},'Audit acknowledgement processed');
         else log(request,'error',fields,'Audit acknowledgement processing failed');
         if(env.AUDIT_MAKE_WAKE_URL&&(wake.status==='rejected'||!wake.value)) log(request,'error',{auditId:body.id},'Audit Make wake failed');
@@ -136,18 +159,20 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
     authorised(request,env.AUDIT_MAKE_KEY);
     if(!env.AUDIT_INGEST_KEY) throw new HttpError(503,'audit_ingest_disabled','Configure the Make result intake first.');
     const {auditId}=z.strictObject({auditId:uuid.optional()}).parse(request.body??{});
+    const evidence=auditEvidenceSql(env,1);
     return scoped(async db=>{
       await scope(db,'audit_ingest_org',prospectAuditOrg);
       const {rows:[row]}=await db.query(`with candidate as (
         select r.id from quack.website_audit_requests r
         where r.archived_at is null and ($1::uuid is null or r.id=$1)
+        and ${evidence.where}
         and (r.dispatched_at is null or r.dispatched_at<now()-interval '30 minutes') and r.dispatched_count<5
         and not exists (select 1 from quack.website_audit_drafts d where (d.org_id,d.id)=(r.org_id,r.id) and d.status in ('draft','approved'))
         order by created_at,id limit 1 for update skip locked
       )
       update quack.website_audit_requests r set dispatched_at=clock_timestamp(),dispatched_count=r.dispatched_count+1
       from candidate where r.id=candidate.id returning r.id,r.name,r.business_name,r.message,r.website_url,r.dispatched_count,
-        (extract(epoch from r.dispatched_at)*1000000)::bigint::text as claim_id`,[auditId??null]);
+        (extract(epoch from r.dispatched_at)*1000000)::bigint::text as claim_id`,[auditId??null,...evidence.params]);
       return {request:row?{auditId:row.id,clientName:row.name,businessName:row.business_name,primaryGoal:row.message,
         websiteUrl:row.website_url,attempt:row.dispatched_count,claimId:row.claim_id,
         resultPath:'/api/orgs/'+prospectAuditOrg+'/audit-ingest/'+prospectAuditSite+'/'+row.id}:null};

@@ -307,7 +307,11 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
       throw new HttpError(422,'audit_contract_invalid','Audit ID must match the route and new drafts must arrive without approved boxes.');
     }
     const files = body.status === 'draft' && report ? deliveryImages(report,body.image_bytes) : [];
-    const bodyHash = createHash('sha256').update(JSON.stringify(request.body)).digest('hex');
+    const claimId=request.headers['x-audit-claim-id'];
+    if(claimId!==undefined&&(!prospect||typeof claimId!=='string'||!/^\d{16}$/.test(claimId))) {
+      throw new HttpError(400,'invalid_input','Check the audit claim identifier.');
+    }
+    const bodyHash = createHash('sha256').update(JSON.stringify(claimId?[claimId,request.body]:request.body)).digest('hex');
     const result = await transaction(pool,async db => {
       await scope(db,'org_id',org);
       await scope(db,'audit_ingest_org',org);
@@ -318,9 +322,16 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
         throw new HttpError(422,'audit_site_mismatch','The report URL must match the workspace’s registered website.');
       }
       if (prospect) {
-        const intake=(await db.query('select website_url,archived_at,dispatched_at from quack.website_audit_requests where id=$1 for update',[id])).rows[0];
+        const intake=(await db.query(`select website_url,archived_at,dispatched_at,
+          (extract(epoch from dispatched_at)*1000000)::bigint::text as claim_id
+          from quack.website_audit_requests where id=$1 for update`,[id])).rows[0];
         const host=(value:string)=>new URL(value).hostname.toLowerCase().replace(/^www\./,'');
         if(intake?.archived_at) throw new HttpError(409,'audit_archived','The prospect request is archived.');
+        if(claimId&&claimId!==intake?.claim_id) {
+          const {rows:[previous]}=await db.query('select status,revision,delivery_hash from quack.website_audit_drafts where org_id=$1 and id=$2',[org,id]);
+          if(previous?.delivery_hash===bodyHash) return {status:previous.status,revision:previous.revision,replayed:true};
+          throw new HttpError(409,'audit_claim_stale','Use the current claim when delivering an audit result.');
+        }
         if(env.auditProductionHost&&!intake?.dispatched_at) throw new HttpError(409,'audit_claim_required','Claim the production request before delivering a result.');
         if(intake&&report&&host(intake.website_url)!==host(report.website_url)) throw new HttpError(422,'audit_site_mismatch','The report URL must match the audit request.');
       }
@@ -338,6 +349,8 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
       }
       for (const file of files) await db.query('insert into quack.website_audit_images(org_id,id,view_name,sha256,content) values($1,$2,$3,$4,$5)',
         [org,id,file.key,file.sha256,file.bytes]);
+      if(claimId&&body.status==='failed') await db.query(`update quack.website_audit_requests
+        set dispatched_at=dispatched_at-interval '30 minutes' where id=$1`,[id]);
       await audit(db,org,null,'website_audit.'+body.status,id);
       return {status:body.status,revision:1,replayed:false};
     });

@@ -271,7 +271,7 @@ test('controlled production intake admits only the reserved request while public
   const {call,pg}=await fixture(t,{crm});
   const make={authorization:'Bearer '+crm.AUDIT_MAKE_KEY};
   const intake={authorization:'Bearer '+crm.AUDIT_REQUEST_KEY};
-  const body={id:'a6306c48-561c-4ab2-ae7c-03f4429439bb',firstName:'Test',lastName:'Operator',businessName:'Quack Studios',
+  const body={id:'3568c76b-c6bc-49a9-9933-afcc3c8fbf03',firstName:'Test',lastName:'Operator',businessName:'Quack Studios',
     email:'tester@example.com',phone:'0400000010',websiteUrl:'https://quackstudios.com.au/',
     consent:{auditContact:true,privacyNoticeVersion:'v1'}};
   const submit=(candidate,headers=make)=>call('POST','/api/audit-workflow/controlled-request',null,candidate,headers);
@@ -281,7 +281,10 @@ test('controlled production intake admits only the reserved request while public
   assert.equal((await submit({...body,email:'other@example.com'})).statusCode,403);
   assert.equal((await submit({...body,websiteUrl:'https://example.com/'})).statusCode,403);
   assert.equal((await submit({...body,consent:{...body.consent,marketing:true}})).statusCode,403);
-  assert.equal((await submit(body)).statusCode,201);
+  const landing=(input,headers=intake)=>call('POST','/api/audit-workflow/controlled-landing-request',null,input,headers);
+  assert.equal((await landing(body,make)).statusCode,403);
+  assert.equal((await landing({...body,email:'other@example.com'})).statusCode,403);
+  assert.equal((await landing(body)).statusCode,201);
   assert.equal((await submit(body)).statusCode,200);
   assert.equal((await submit({...body,businessName:'Other Business'})).statusCode,409);
   assert.deepEqual((await pg.query('select id from quack.website_audit_requests')).rows,[{id:body.id}]);
@@ -661,6 +664,17 @@ test('production CRM preflight verifies the dedicated credential and pinned pipe
   assert.equal(claimed.json().request.auditId,id);
   assert.equal((await deliver()).statusCode,201);
   assert.equal((await deliver()).statusCode,200);
+  const claimId=claimed.json().request.claimId;
+  const scoped=id=>call('POST',ingestion,null,failure,{authorization:'Bearer '+ingestKey,'x-audit-claim-id':id});
+  assert.equal((await scoped(claimId)).statusCode,201);
+  assert.equal((await scoped(claimId)).json().replayed,true);
+  const next=await call('POST','/api/audit-workflow/claim',null,{auditId:id},{authorization:'Bearer '+inactive.AUDIT_MAKE_KEY});
+  const nextClaimId=next.json().request.claimId;
+  assert.notEqual(nextClaimId,claimId);
+  assert.equal((await scoped(nextClaimId)).statusCode,201);
+  const stale=await scoped(claimId);
+  assert.equal(stale.statusCode,409);
+  assert.equal(stale.json().error.code,'audit_claim_stale');
   const path='/api/orgs/'+ids.a+'/crm';
   assert.equal((await call('POST',path+'/connect','agency',{provider:'highlevel',accountId:'locA'})).statusCode,200);
   assert.equal((await call('PUT',path+'/settings','agency',{clientAccess:true,mapping:crmMapping})).statusCode,200);

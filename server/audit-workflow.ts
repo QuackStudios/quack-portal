@@ -9,7 +9,7 @@ import {auditMailMode,auditMailProviderRecipient,deliverAuditMail} from './audit
 import {CrmFailure} from './crm-provider.js';
 
 const base='/api/audit-workflow/';
-export const auditWorkflowPath=/^\/api\/audit-workflow\/(requests|controlled-request|claim|crm|crm-preflight|delivered|acknowledge)$/;
+export const auditWorkflowPath=/^\/api\/audit-workflow\/(requests|controlled-request|controlled-landing-request|claim|crm|crm-preflight|delivered|acknowledge)$/;
 const limit={config:{rateLimit:{max:30,timeWindow:'1 minute'}}};
 const safeWebsite=z.url({protocol:/^https$/}).max(300).transform(value=>new URL(value))
   .refine(url=>!url.username&&!url.password&&!url.port&&!url.search&&!url.hash&&url.pathname==='/'&&
@@ -58,8 +58,8 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
   log:(request:FastifyRequest,level:'info'|'error',fields:Record<string,unknown>,message:string)=>void,
   background?:(work:Promise<void>)=>void) {
   const scoped=<T>(run:(db:Transaction)=>Promise<T>)=>auditScope(pool,run);
-  const submit=(controlled:boolean)=>async(request:FastifyRequest,reply:FastifyReply)=>{
-    authorised(request,controlled?env.AUDIT_MAKE_KEY:env.AUDIT_REQUEST_KEY);
+  const submit=(controlled:boolean,viaLanding=false)=>async(request:FastifyRequest,reply:FastifyReply)=>{
+    authorised(request,controlled&&!viaLanding?env.AUDIT_MAKE_KEY:env.AUDIT_REQUEST_KEY);
     if(controlled?(!env.auditProductionHost||env.auditIntakeEnabled||!env.AUDIT_CONTROLLED_TEST_EMAIL):!env.auditIntakeEnabled) {
       throw new HttpError(503,'audit_intake_closed','Audit intake is currently closed.');
     }
@@ -112,6 +112,7 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
   };
   app.post(base+'requests',limit,submit(false));
   app.post(base+'controlled-request',limit,submit(true));
+  app.post(base+'controlled-landing-request',limit,submit(true,true));
   app.post(base+'acknowledge',limit,request=>{
     authorised(request,env.AUDIT_MAKE_KEY);
     const {auditId}=z.strictObject({auditId:uuid}).parse(request.body);
@@ -130,10 +131,11 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
         and not exists (select 1 from quack.website_audit_drafts d where (d.org_id,d.id)=(r.org_id,r.id) and d.status in ('draft','approved'))
         order by created_at,id limit 1 for update skip locked
       )
-      update quack.website_audit_requests r set dispatched_at=now(),dispatched_count=r.dispatched_count+1
-      from candidate where r.id=candidate.id returning r.id,r.name,r.business_name,r.message,r.website_url,r.dispatched_count`,[auditId??null]);
+      update quack.website_audit_requests r set dispatched_at=clock_timestamp(),dispatched_count=r.dispatched_count+1
+      from candidate where r.id=candidate.id returning r.id,r.name,r.business_name,r.message,r.website_url,r.dispatched_count,
+        (extract(epoch from r.dispatched_at)*1000000)::bigint::text as claim_id`,[auditId??null]);
       return {request:row?{auditId:row.id,clientName:row.name,businessName:row.business_name,primaryGoal:row.message,
-        websiteUrl:row.website_url,attempt:row.dispatched_count,
+        websiteUrl:row.website_url,attempt:row.dispatched_count,claimId:row.claim_id,
         resultPath:'/api/orgs/'+prospectAuditOrg+'/audit-ingest/'+prospectAuditSite+'/'+row.id}:null};
     });
   });

@@ -56,6 +56,10 @@ The connected [Digital Experience Audit V3 internal Make scenario](https://eu2.m
 
 ### Event-driven Make setup and recovery
 
+The claim response includes `claimId` for the current dispatch. Pass it through the generator and set `X-Audit-Claim-Id` on every draft or failure callback for that claim. An identical callback for the same claim replays. An older claim cannot overwrite a newer result. An accepted tagged failure releases its lease immediately so the exact request can be claimed again within the existing attempt budget. Legacy callbacks without the header retain the previous lease behaviour.
+
+For a reserved production browser test, the landing Worker uses `POST /api/audit-workflow/controlled-landing-request` with its existing intake bearer. The Portal requires closed public intake, disabled global email and CRM writes, the reserved UUID and website, and an exact match with `AUDIT_CONTROLLED_TEST_EMAIL`. The separate direct operator endpoint continues to require the Make bearer.
+
 Create a protected Make Custom Webhook in the wrapper, with API-key authentication. Store its URL as `AUDIT_MAKE_WAKE_URL` and protected key as `AUDIT_MAKE_WAKE_KEY` on the Portal host. Only the Portal sends `x-make-apikey` and `{"version":1,"event":"audit.requested","auditId":"<uuid>"}`. The wrapper must claim the event UUID before running analysis and stop on `request:null`. Webhook failures leave the request queued. Use a low-frequency recovery run or an agency-initiated retry to claim queued work without an ID. Keep the existing review and email Make scenarios independent of the generation wrapper.
 
 **Current handoff for the existing scenario**

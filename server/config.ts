@@ -104,8 +104,8 @@ export function config(input = process.env) {
   if(productionPortal&&auditIntakeEnabled) {
     const machineKeys=[env.AUDIT_REQUEST_KEY,env.AUDIT_MAKE_KEY,env.AUDIT_INGEST_KEY];
     if(!liveAuditHost||machineKeys.some(key=>!key)||new Set(machineKeys.map(key=>key?.toLowerCase())).size!==3||
-      !env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY||env.AUDIT_EMAIL_MODE!=='live'||env.CRM_AUDIT_WRITE_MODE!=='live') {
-      throw new Error('Opening production audit intake requires separate machine credentials, Make wake-up and active email and CRM delivery.');
+      !env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY||env.AUDIT_EMAIL_MODE!=='live'||env.CRM_AUDIT_WRITE_MODE==='staging-test') {
+      throw new Error('Opening production audit intake requires separate machine credentials, Make wake-up and live audit email.');
     }
   }
   if(env.AUDIT_EMAIL_MODE==='live'&&(!liveAuditHost||!env.AUDIT_RESEND_API_KEY||!env.AUDIT_EMAIL_FROM)) {

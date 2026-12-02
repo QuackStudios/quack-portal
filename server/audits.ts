@@ -296,7 +296,12 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
   },async (request,reply) => {
     const {org,site,id} = ingestParams.parse(request.params);
     const prospect = org.toLowerCase()===prospectAuditOrg && site.toLowerCase()===prospectAuditSite;
-    const body = delivery.parse(request.body);
+    const parsed = delivery.safeParse(request.body);
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path.join('.') || 'delivery';
+      throw new HttpError(400,'invalid_input','Check the audit delivery field '+field+'.');
+    }
+    const body = parsed.data;
     const report = body.status === 'draft' ? parseReport(body.report) : null;
     if (report && (report.audit_id !== id || report.strategy.reviewed_annotations.length)) {
       throw new HttpError(422,'audit_contract_invalid','Audit ID must match the route and new drafts must arrive without approved boxes.');

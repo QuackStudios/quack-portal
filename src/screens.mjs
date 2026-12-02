@@ -327,7 +327,7 @@ export function crm(ctx) {
 }
 export function auditList(ctx,agency) {
   const {loading,error,result,filters,page:pageNumber}=ctx.auditView;
-  const title=agency?'Agency Audit Desk':'Approved Reports';
+  const title=agency?'Agency Audit Desk':'Approved Report';
   const states={requested:'Requested',generating:'Generating',draft:'Ready for review',failed:'Failed',approved:'Approved',
     sent:'Sent',archived:'Archived'};
   const results=result?.audits??[];

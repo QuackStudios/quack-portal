@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+!.env.supabase-dev.example
+!.env.supabase-smoke.example
+build/
+.quack-smoke/
+.wrangler/
+.dev.vars*
+wrangler.staging.jsonc
+wrangler.production.jsonc
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache

@@ -1,0 +1,41 @@
+{
+  "name": "quack-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Quack Studios client portal",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "npm run build:server && node --test",
+    "build:server": "tsc -p tsconfig.server.json",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit",
+    "start": "node --env-file-if-exists=.env build/server/main.js",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "lint": "node scripts/lint.mjs",
+    "sync:google": "node --env-file-if-exists=.env build/server/sync-google.js",
+    "dev:setup": "node scripts/hosted-dev.mjs setup",
+    "dev:check": "node scripts/hosted-dev.mjs check",
+    "dev:smoke": "npm run build && npm run build:server && node scripts/hosted-dev-smoke.mjs",
+    "website:key": "node --env-file-if-exists=.env scripts/website-signing.mjs"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/rate-limit": "^11.3.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "wrangler": "4.166.0"
+  }
+}

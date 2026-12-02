@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quack-portal-production",
+  "main": "cloudflare/worker.mjs",
+  "account_id": "REPLACE_WITH_PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "routes": [{ "pattern": "portal.quackstudios.com.au", "custom_domain": true }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "assets": { "binding": "ASSETS", "directory": "./dist", "html_handling": "none", "run_worker_first": true },
+  "hyperdrive": [{ "binding": "QUACK_DB", "id": "REPLACE_WITH_PRODUCTION_HYPERDRIVE_ID" }],
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "62429001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "FORM_LIMIT", "namespace_id": "62429002", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "secrets": { "required": [
+    "SUPABASE_ANON_KEY", "INGESTION_MASTER_KEY", "AUDIT_INTAKE_ENABLED", "AUDIT_REQUEST_KEY", "AUDIT_MAKE_KEY", "AUDIT_INGEST_KEY",
+    "AUDIT_MAKE_WAKE_URL", "AUDIT_MAKE_WAKE_KEY", "AUDIT_RESEND_API_KEY", "AUDIT_EMAIL_FROM", "AUDIT_EMAIL_MODE",
+    "AUDIT_CRM_ORG_ID", "CRM_TOKEN_KEY", "CRM_HIGHLEVEL_CREDENTIALS", "CRM_AUDIT_WRITE_MODE",
+    "CRM_AUDIT_WRITE_LOCATION", "CRM_AUDIT_WRITE_PIPELINE", "CRM_AUDIT_HIGHLEVEL_TOKEN",
+    "SUPABASE_AUTH_ADMIN_KEY", "RESEND_API_KEY", "INVITATION_FROM"
+  ] },
+  "vars": {
+    "PORTAL_ORIGIN": "https://portal.quackstudios.com.au",
+    "SUPABASE_URL": "https://REPLACE_WITH_PRODUCTION_PROJECT_REF.supabase.co"
+  }
+}

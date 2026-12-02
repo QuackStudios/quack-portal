@@ -1,0 +1,11 @@
+Your Quack Portal invitation
+
+Set a password to accept your invitation and access your Quack Portal account.
+
+Set your password: https://example.invalid/#auth=type=invite&token_hash=preview
+
+If you weren’t expecting an invitation, you can ignore this email.
+
+Quack Studios
+
+Quack Portal · Quack Studios

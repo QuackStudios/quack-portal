@@ -1,0 +1,95 @@
+{
+  "captures": [
+    {
+      "slug": "audit-received",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 772
+    },
+    {
+      "slug": "audit-ready",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 883
+    },
+    {
+      "slug": "portal-invitation",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 784
+    },
+    {
+      "slug": "auth-invitation",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 783
+    },
+    {
+      "slug": "password-recovery",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 806
+    },
+    {
+      "slug": "account-confirmation",
+      "mode": "desktop",
+      "width": 760,
+      "padding": "58.9531px",
+      "paperHeight": 783
+    },
+    {
+      "slug": "audit-received",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 584
+    },
+    {
+      "slug": "audit-ready",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 779
+    },
+    {
+      "slug": "portal-invitation",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 673
+    },
+    {
+      "slug": "auth-invitation",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 531
+    },
+    {
+      "slug": "password-recovery",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 554
+    },
+    {
+      "slug": "account-confirmation",
+      "mode": "mobile",
+      "width": 390,
+      "padding": "23.2031px",
+      "paperHeight": 531
+    }
+  ],
+  "darkMode": {
+    "paper": "rgb(29, 29, 29)",
+    "ink": "rgb(245, 245, 245)",
+    "button": "rgb(237, 237, 237)",
+    "action": "rgb(17, 17, 17)"
+  },
+  "inlineMobileFallback": "passed"
+}

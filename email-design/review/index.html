@@ -1,0 +1,489 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quack Studios | Transactional email review</title><style>:root{color-scheme:light;--paper:#ffffff;--ink:#111111;--muted:#595959;--rule:#e2e2e2;--accent:#eeeeee}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif}header,nav,main{max-width:1000px;margin:auto}.top{padding:32px 24px 26px;border-bottom:1px solid var(--rule)}.brand{font-weight:750;letter-spacing:-.045em;font-size:20px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;margin:0}h1{font-size:clamp(40px,7vw,70px);line-height:1.04;margin:19px 0 8px}h2{font-size:28px;line-height:1.1}p{margin:5px 0;color:var(--muted)}.tools{max-width:1000px;margin:auto;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-bottom:1px solid var(--rule);background:var(--paper)}.controls{display:flex;gap:5px}button{font:inherit;color:inherit;border:1px solid var(--rule);background:none;padding:6px 11px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);border-color:#a0a0a0}nav{display:flex;flex-wrap:wrap;gap:7px 15px;padding:12px 24px 4px}a{color:inherit;text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:2px solid #555555;outline-offset:3px}main{padding:0 24px 45px}section{border-top:1px solid var(--rule);margin-top:24px;padding-top:15px}.example{display:flex;justify-content:space-between;align-items:baseline;gap:18px;margin-bottom:11px}.example a{white-space:nowrap;font-size:13px}.example p{font-size:13px}.message{display:block;width:100%;max-width:760px;min-height:450px;margin:auto;border:0;background:#f4f4f4}.mobile .message{max-width:390px}@media(max-width:540px){.top,.tools,nav,main{padding-left:12px;padding-right:12px}.example{gap:9px}}</style></head><body><header class="top"><span class="brand">Quack Studios.</span><h1>Transactional emails</h1><p>Design review · Fictional preview data</p></header><div class="tools"><div class="controls" role="group" aria-label="Preview width"><button type="button" aria-pressed="true" data-width="desktop">Desktop</button><button type="button" aria-pressed="false" data-width="mobile">Mobile</button></div></div><nav aria-label="Email templates"><a href="#audit-received">Audit acknowledgement</a><a href="#audit-ready">Completed audit</a><a href="#portal-invitation">Client Portal invitation</a><a href="#auth-invitation">Account setup invitation</a><a href="#password-recovery">Password recovery</a><a href="#account-confirmation">Account confirmation</a></nav><main><section id="audit-received" aria-labelledby="audit-received-heading"><header class="example"><div><h2 id="audit-received-heading">Audit acknowledgement</h2><p>Resend · We received your website audit request</p></div><a href="audit-received.txt">Plain text</a></header><iframe class="message" title="Audit acknowledgement email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>We received your website audit request&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+
+  .cover{padding-top:38px!important}
+  .headline{margin:44px 0 39px!important}
+  .action-space{padding-top:30px!important}
+  .note{margin:40px 0 32px!important}
+  .foot{padding-bottom:34px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>We’ll be in touch when your interactive report is ready.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:72px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Website audit&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;We’ve received your audit request.&quot; style=&quot;margin:80px 0 56px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>We’ve received&lt;/span>&lt;br>your audit request.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 22px;font:19px/1.38 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Hi Maya,&lt;/p>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 18px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Thanks for sending through the website for Fieldwork Studio.&lt;/p>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 0;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>We’ll review the site and email you a private link when your interactive report is ready.&lt;/p>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:78px 0 62px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>You can reply to this email if there’s anything else you’d like us to know.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 74px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>You’re receiving this because you requested a website audit from Quack Studios.&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section><section id="audit-ready" aria-labelledby="audit-ready-heading"><header class="example"><div><h2 id="audit-ready-heading">Completed audit</h2><p>Resend · Your Quack Studios website audit is ready</p></div><a href="audit-ready.txt">Plain text</a></header><iframe class="message" title="Completed audit email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>Your Quack Studios website audit is ready&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>Our website review for Fieldwork Studio is ready to explore.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:44px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Website audit&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;Your website audit is ready.&quot; style=&quot;margin:48px 0 36px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>Your website&lt;/span>&lt;br>audit is ready.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 22px;font:19px/1.38 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Hi Maya,&lt;/p>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 18px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>We’ve completed our review for Fieldwork Studio.&lt;/p>
+        &lt;p class=&quot;copy detail ink&quot; style=&quot;margin:0 0 32px;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>The interactive report takes you through the findings and the improvements we’d tackle first.&lt;/p>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%;border-collapse:collapse&quot;>&lt;tr>&lt;td class=&quot;feature rule&quot; style=&quot;padding:29px 0 19px;border-top:1px solid #c9c7c5&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%;border-collapse:collapse&quot;>&lt;tr>&lt;td class=&quot;icon-cell&quot; style=&quot;padding-right:24px&quot;>
+      &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;icon-tile&quot; align=&quot;center&quot; valign=&quot;middle&quot; width=&quot;56&quot; height=&quot;51&quot; bgcolor=&quot;#eeedeb&quot; style=&quot;width:56px;min-width:46px;height:51px;background:#eeedeb;border-radius:12px&quot;>
+        &lt;img class=&quot;icon&quot; src=&quot;../../src/audit-ready-findings.png&quot; width=&quot;27&quot; height=&quot;27&quot; alt=&quot;&quot; style=&quot;display:block;width:27px;height:27px;border:0&quot;>
+      &lt;/td>&lt;/tr>&lt;/table>
+    &lt;/td>
+      &lt;td class=&quot;feature-title&quot; width=&quot;25%&quot; style=&quot;width:25%;padding-right:12px;font:normal 26px/1.1 'Times New Roman', Georgia, serif;color:#111111&quot;>Findings&lt;/td>
+      &lt;td width=&quot;60.5%&quot; style=&quot;width:60.5%&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td aria-hidden=&quot;true&quot; width=&quot;1&quot; valign=&quot;middle&quot; style=&quot;width:1px&quot;>&lt;div class=&quot;feature-divider&quot; style=&quot;height:30px;border-left:1px solid #c9c7c5&quot;>&lt;/div>&lt;/td>
+          &lt;td class=&quot;feature-copy&quot; style=&quot;padding-left:36px;font:15.5px/1.45 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.022em;color:#292827&quot;>See what’s working and where visitors may run into friction.&lt;/td>
+        &lt;/tr>&lt;/table>
+      &lt;/td>
+    &lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;tr>&lt;td class=&quot;feature rule&quot; style=&quot;padding:17px 0 0;border-top:1px solid #c9c7c5&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%;border-collapse:collapse&quot;>&lt;tr>&lt;td class=&quot;icon-cell&quot; style=&quot;padding-right:24px&quot;>
+      &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;icon-tile&quot; align=&quot;center&quot; valign=&quot;middle&quot; width=&quot;56&quot; height=&quot;51&quot; bgcolor=&quot;#eeedeb&quot; style=&quot;width:56px;min-width:46px;height:51px;background:#eeedeb;border-radius:12px&quot;>
+        &lt;img class=&quot;icon&quot; src=&quot;../../src/audit-ready-priorities.png&quot; width=&quot;27&quot; height=&quot;27&quot; alt=&quot;&quot; style=&quot;display:block;width:27px;height:27px;border:0&quot;>
+      &lt;/td>&lt;/tr>&lt;/table>
+    &lt;/td>
+      &lt;td class=&quot;feature-title&quot; width=&quot;25%&quot; style=&quot;width:25%;padding-right:12px;font:normal 26px/1.1 'Times New Roman', Georgia, serif;color:#111111&quot;>Priorities&lt;/td>
+      &lt;td width=&quot;60.5%&quot; style=&quot;width:60.5%&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td aria-hidden=&quot;true&quot; width=&quot;1&quot; valign=&quot;middle&quot; style=&quot;width:1px&quot;>&lt;div class=&quot;feature-divider&quot; style=&quot;height:30px;border-left:1px solid #c9c7c5&quot;>&lt;/div>&lt;/td>
+          &lt;td class=&quot;feature-copy&quot; style=&quot;padding-left:36px;font:15.5px/1.45 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.022em;color:#292827&quot;>See the changes we’d put first and why.&lt;/td>
+        &lt;/tr>&lt;/table>
+      &lt;/td>
+    &lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;action-space&quot; style=&quot;padding-top:40px&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;button&quot; bgcolor=&quot;#222221&quot; style=&quot;background:#222221;background-image:linear-gradient(125deg,#1c1c1b,#252524 59%,#1c1c1b);border:1px solid #1d1d1c;border-radius:2px;box-shadow:0 14px 24px -6px #0006;mso-padding-alt:16px 31px;text-align:center&quot;>&lt;a class=&quot;button-text&quot; href=&quot;https://example.invalid/audit/shared/sample-report#sample&quot; style=&quot;display:block;padding:16px 31px;font:19.5px/1.34 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.018em;color:#ffffff;text-decoration:none&quot;>View the interactive &lt;strong style=&quot;font-weight:700&quot;>audit&lt;/strong>&lt;img class=&quot;arrow&quot; src=&quot;../../src/audit-ready-arrow.png&quot; width=&quot;24&quot; height=&quot;24&quot; alt=&quot;&quot; style=&quot;display:inline-block;vertical-align:middle;width:24px;height:24px;margin-left:27px;border:0&quot;>&lt;/a>&lt;/td>&lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:34px 0 34px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>This private link expires after seven days. It opens directly in your browser.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 34px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>You’re receiving this because you requested a website audit from Quack Studios.&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section><section id="portal-invitation" aria-labelledby="portal-invitation-heading"><header class="example"><div><h2 id="portal-invitation-heading">Client Portal invitation</h2><p>Resend · Your Quack Studios client portal is ready</p></div><a href="portal-invitation.txt">Plain text</a></header><iframe class="message" title="Client Portal invitation email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>Your Quack Studios client portal is ready&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+
+  .cover{padding-top:34px!important}
+  .headline{margin:36px 0!important}
+  .action-space{padding-top:25px!important}
+  .note{margin:27px 0!important}
+  .foot{padding-bottom:28px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>Your invitation to the Fieldwork Studio workspace.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:52px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Client portal&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;Your client portal is ready.&quot; style=&quot;margin:56px 0 44px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>Your client&lt;/span>&lt;br>portal is ready.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 22px;font:19px/1.38 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Hi Maya,&lt;/p>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 18px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>You’ve been invited to the Fieldwork Studio workspace in Quack Portal. It’s where we share the work, reporting and support included in your website services.&lt;/p>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 0;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Choose a password to get started, or sign in with this email address if you already use Quack Portal.&lt;/p>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;action-space&quot; style=&quot;padding-top:48px&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;button&quot; bgcolor=&quot;#222221&quot; style=&quot;background:#222221;background-image:linear-gradient(125deg,#1c1c1b,#252524 59%,#1c1c1b);border:1px solid #1d1d1c;border-radius:2px;box-shadow:0 14px 24px -6px #0006;mso-padding-alt:16px 31px;text-align:center&quot;>&lt;a class=&quot;button-text&quot; href=&quot;https://example.invalid/invite/sample&quot; style=&quot;display:block;padding:16px 31px;font:19.5px/1.34 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.018em;color:#ffffff;text-decoration:none&quot;>Activate my &lt;strong style=&quot;font-weight:700&quot;>portal&lt;/strong>&lt;img class=&quot;arrow&quot; src=&quot;../../src/audit-ready-arrow.png&quot; width=&quot;24&quot; height=&quot;24&quot; alt=&quot;&quot; style=&quot;display:inline-block;vertical-align:middle;width:24px;height:24px;margin-left:27px;border:0&quot;>&lt;/a>&lt;/td>&lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:42px 0 38px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>This invitation expires in 72 hours. Contact Quack Studios if you need a new link.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 42px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>Quack Portal · Quack Studios&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section><section id="auth-invitation" aria-labelledby="auth-invitation-heading"><header class="example"><div><h2 id="auth-invitation-heading">Account setup invitation</h2><p>Supabase Auth · Your Quack Portal invitation</p></div><a href="auth-invitation.txt">Plain text</a></header><iframe class="message" title="Account setup invitation email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>Your Quack Portal invitation&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+
+  .cover{padding-top:38px!important}
+  .headline{margin:44px 0 39px!important}
+  .action-space{padding-top:30px!important}
+  .note{margin:30px 0 32px!important}
+  .foot{padding-bottom:34px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>Set a password to accept your invitation.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:72px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Account setup&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;You’re invited to Quack Portal.&quot; style=&quot;margin:80px 0 56px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>You’re invited&lt;/span>&lt;br>to Quack Portal.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 0;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Set a password to accept your invitation and access your Quack Portal account.&lt;/p>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;action-space&quot; style=&quot;padding-top:60px&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;button&quot; bgcolor=&quot;#222221&quot; style=&quot;background:#222221;background-image:linear-gradient(125deg,#1c1c1b,#252524 59%,#1c1c1b);border:1px solid #1d1d1c;border-radius:2px;box-shadow:0 14px 24px -6px #0006;mso-padding-alt:16px 31px;text-align:center&quot;>&lt;a class=&quot;button-text&quot; href=&quot;https://example.invalid/#auth=type=invite&amp;amp;token_hash=preview&quot; style=&quot;display:block;padding:16px 31px;font:19.5px/1.34 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.018em;color:#ffffff;text-decoration:none&quot;>Set your &lt;strong style=&quot;font-weight:700&quot;>password&lt;/strong>&lt;img class=&quot;arrow&quot; src=&quot;../../src/audit-ready-arrow.png&quot; width=&quot;24&quot; height=&quot;24&quot; alt=&quot;&quot; style=&quot;display:inline-block;vertical-align:middle;width:24px;height:24px;margin-left:27px;border:0&quot;>&lt;/a>&lt;/td>&lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:58px 0 62px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>If you weren’t expecting an invitation, you can ignore this email.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 74px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>Quack Portal · Quack Studios&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section><section id="password-recovery" aria-labelledby="password-recovery-heading"><header class="example"><div><h2 id="password-recovery-heading">Password recovery</h2><p>Supabase Auth · Reset your Quack Portal password</p></div><a href="password-recovery.txt">Plain text</a></header><iframe class="message" title="Password recovery email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>Reset your Quack Portal password&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+
+  .cover{padding-top:38px!important}
+  .headline{margin:44px 0 39px!important}
+  .action-space{padding-top:30px!important}
+  .note{margin:30px 0 32px!important}
+  .foot{padding-bottom:34px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>Use your private link to choose a new password.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:72px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Account security&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;Reset your password.&quot; style=&quot;margin:80px 0 56px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>Reset your&lt;/span>&lt;br>password.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 0;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>We received a request to reset your Quack Portal password. Use this secure link to choose a new one.&lt;/p>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;action-space&quot; style=&quot;padding-top:60px&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;button&quot; bgcolor=&quot;#222221&quot; style=&quot;background:#222221;background-image:linear-gradient(125deg,#1c1c1b,#252524 59%,#1c1c1b);border:1px solid #1d1d1c;border-radius:2px;box-shadow:0 14px 24px -6px #0006;mso-padding-alt:16px 31px;text-align:center&quot;>&lt;a class=&quot;button-text&quot; href=&quot;https://example.invalid/#auth=type=recovery&amp;amp;token_hash=preview&quot; style=&quot;display:block;padding:16px 31px;font:19.5px/1.34 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.018em;color:#ffffff;text-decoration:none&quot;>Reset your &lt;strong style=&quot;font-weight:700&quot;>password&lt;/strong>&lt;img class=&quot;arrow&quot; src=&quot;../../src/audit-ready-arrow.png&quot; width=&quot;24&quot; height=&quot;24&quot; alt=&quot;&quot; style=&quot;display:inline-block;vertical-align:middle;width:24px;height:24px;margin-left:27px;border:0&quot;>&lt;/a>&lt;/td>&lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:58px 0 62px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>If you didn’t request this, you can ignore this email. Your password will stay the same.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 74px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>Quack Portal · Quack Studios&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section><section id="account-confirmation" aria-labelledby="account-confirmation-heading"><header class="example"><div><h2 id="account-confirmation-heading">Account confirmation</h2><p>Supabase Auth · public signup disabled · Confirm your Quack Portal email</p></div><a href="account-confirmation.txt">Plain text</a></header><iframe class="message" title="Account confirmation email" sandbox="allow-same-origin" loading="lazy" srcdoc="&lt;!doctype html>
+&lt;html lang=&quot;en-AU&quot;>
+&lt;head>
+  &lt;meta charset=&quot;utf-8&quot;>
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+  &lt;meta name=&quot;color-scheme&quot; content=&quot;light dark&quot;>
+  &lt;meta name=&quot;supported-color-schemes&quot; content=&quot;light dark&quot;>
+  &lt;title>Confirm your Quack Portal email&lt;/title>
+  &lt;style>
+    :root{color-scheme:light dark;supported-color-schemes:light dark}
+    .button-text:focus-visible{outline:2px solid #737170;outline-offset:3px}
+    @media screen and (max-width:560px){
+  .outside{padding:16px 3.5%!important}
+  .cover{padding-top:30px!important}
+  .pad{padding-left:6.4%!important;padding-right:6.4%!important}
+  .brand{font-size:19px!important}
+  .service{font-size:11px!important;letter-spacing:.13em!important}
+  .headline{font-size:37px!important;font-size:clamp(37px,10.8vw,54px)!important;line-height:.99!important;margin:32px 0!important}
+  .copy{font-size:16px!important;line-height:1.42!important}
+  .detail{margin-bottom:25px!important}
+  .feature{padding:15px 0!important}
+  .icon-cell{padding-right:10px!important}
+  .icon-tile{width:36px!important;min-width:29px!important;height:36px!important}
+  .icon{width:19px!important;height:19px!important}
+  .feature-title{font-size:19px!important;padding-right:9px!important}
+  .feature-copy{padding-left:12px!important;font-size:13px!important;letter-spacing:0!important}
+  .action-space{padding-top:21px!important}
+  .button-text{padding:14px 18px!important;font-size:16px!important}
+  .arrow{margin-left:10px!important;width:18px!important;height:18px!important}
+  .note{margin:23px 0!important}
+  .foot{padding-bottom:24px!important}
+
+  .cover{padding-top:38px!important}
+  .headline{margin:44px 0 39px!important}
+  .action-space{padding-top:30px!important}
+  .note{margin:30px 0 32px!important}
+  .foot{padding-bottom:34px!important}
+}
+    @media(prefers-color-scheme:dark){
+  .canvas{background-color:#141414!important;background-image:none!important}
+  .paper{background-color:#1d1d1d!important;background-image:none!important;box-shadow:0 22px 37px -10px #0007,inset 0 1px 0 #fff2!important}
+  .ink,.feature-title{color:#f5f5f5!important}
+  .muted,.feature-copy{color:#c7c7c7!important}
+  .rule,.feature-divider{border-color:#424242!important}
+  .icon-tile{background-color:#e7e6e4!important}
+  .button{background-color:#ededed!important;background-image:none!important;border-color:#ededed!important}
+  .button-text{color:#111111!important}
+  .arrow{filter:invert(1)}
+}
+  &lt;/style>
+&lt;/head>
+&lt;body class=&quot;canvas&quot; style=&quot;margin:0;padding:0;background:#e3e1e1;color:#111111;font-family:'Segoe UI', Arial, Helvetica, sans-serif&quot;>
+  &lt;div aria-hidden=&quot;true&quot; style=&quot;display:none!important;visibility:hidden;opacity:0;height:0;max-height:0;overflow:hidden;mso-hide:all&quot;>Verify the email address for your Quack Portal account.&lt;/div>
+  &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;canvas&quot; bgcolor=&quot;#e3e1e1&quot; width=&quot;100%&quot; style=&quot;background:#e3e1e1;background-image:radial-gradient(ellipse at 50% 42%,#eceaea,#e0dede 100%)&quot;>&lt;tr>&lt;td class=&quot;outside&quot; align=&quot;center&quot; style=&quot;padding:34px 4%&quot;>
+    &lt;!--[if mso]>&lt;table role=&quot;presentation&quot; width=&quot;670&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td>&lt;![endif]-->
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; class=&quot;paper&quot; width=&quot;100%&quot; bgcolor=&quot;#f7f6f6&quot; style=&quot;max-width:670px;text-align:left;background-color:#f7f6f6;background-image:url('../../src/audit-ready-paper.jpg');background-repeat:no-repeat;background-size:100% auto;background-position:center top;border-radius:2px;box-shadow:0 22px 37px -10px #0006,0 4px 16px #0001,inset 0 1px 0 #fffc&quot;>
+      &lt;tr>&lt;td class=&quot;pad cover&quot; style=&quot;padding:72px 8.8% 0&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot; style=&quot;width:100%&quot;>&lt;tr>
+          &lt;td class=&quot;brand ink&quot; style=&quot;padding-right:7px;font:700 23px/1.22 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:-.03em;color:#111111&quot;>Quack Studios.&lt;/td>
+          &lt;td class=&quot;service muted&quot; align=&quot;right&quot; style=&quot;font:11px/1.3 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.31em;color:#454443;text-transform:uppercase&quot;>Account security&lt;/td>
+        &lt;/tr>&lt;/table>
+        &lt;h1 class=&quot;headline ink&quot; aria-label=&quot;Confirm your email address.&quot; style=&quot;margin:80px 0 56px;font:normal 65px/.95 'Times New Roman', Georgia, serif;letter-spacing:-.02em;color:#111111&quot;>&lt;span style=&quot;letter-spacing:-.039em&quot;>Confirm your&lt;/span>&lt;br>email address.&lt;/h1>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad content&quot; style=&quot;padding:0 8.8%;overflow-wrap:anywhere&quot;>
+        &lt;p class=&quot;copy ink&quot; style=&quot;margin:0 0 0;max-width:510px;font:17.5px/1.43 'Segoe UI', Arial, Helvetica, sans-serif;color:#111111&quot;>Confirm this email address to finish setting up your Quack Portal account.&lt;/p>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;action-space&quot; style=&quot;padding-top:60px&quot;>
+    &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot;>&lt;tr>&lt;td class=&quot;button&quot; bgcolor=&quot;#222221&quot; style=&quot;background:#222221;background-image:linear-gradient(125deg,#1c1c1b,#252524 59%,#1c1c1b);border:1px solid #1d1d1c;border-radius:2px;box-shadow:0 14px 24px -6px #0006;mso-padding-alt:16px 31px;text-align:center&quot;>&lt;a class=&quot;button-text&quot; href=&quot;https://example.invalid/verify/sample&quot; style=&quot;display:block;padding:16px 31px;font:19.5px/1.34 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.018em;color:#ffffff;text-decoration:none&quot;>Confirm your &lt;strong style=&quot;font-weight:700&quot;>email&lt;/strong>&lt;img class=&quot;arrow&quot; src=&quot;../../src/audit-ready-arrow.png&quot; width=&quot;24&quot; height=&quot;24&quot; alt=&quot;&quot; style=&quot;display:inline-block;vertical-align:middle;width:24px;height:24px;margin-left:27px;border:0&quot;>&lt;/a>&lt;/td>&lt;/tr>&lt;/table>
+  &lt;/td>&lt;/tr>&lt;/table>
+        &lt;p class=&quot;note muted&quot; style=&quot;margin:58px 0 62px;font:italic 16.5px/1.4 'Times New Roman', Georgia, serif;color:#373635&quot;>If you didn’t request this, you can ignore this email.&lt;/p>
+      &lt;/td>&lt;/tr>
+      &lt;tr>&lt;td class=&quot;pad foot&quot; style=&quot;padding:0 8.8% 74px&quot;>
+        &lt;table role=&quot;presentation&quot; cellspacing=&quot;0&quot; cellpadding=&quot;0&quot; border=&quot;0&quot; width=&quot;100%&quot;>&lt;tr>&lt;td class=&quot;muted rule&quot; style=&quot;border-top:1px solid #c9c7c5;padding-top:16px;font:12px/1.4 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:.048em;color:#484746&quot;>Quack Portal · Quack Studios&lt;/td>&lt;/tr>&lt;/table>
+      &lt;/td>&lt;/tr>
+    &lt;/table>
+    &lt;!--[if mso]>&lt;/td>&lt;/tr>&lt;/table>&lt;![endif]-->
+  &lt;/td>&lt;/tr>&lt;/table>
+&lt;/body>
+&lt;/html>"></iframe></section></main><script>const frames=[...document.querySelectorAll(".message")],buttons=[...document.querySelectorAll("button[data-width]")];function size(f){const doc=f.contentDocument;if(doc?.readyState==="complete")f.style.height=doc.body.scrollHeight+"px"}frames.forEach(f=>{f.addEventListener("load",()=>size(f));new ResizeObserver(()=>size(f)).observe(f)});buttons.forEach(button=>button.addEventListener("click",()=>{document.body.classList.toggle("mobile",button.dataset.width==="mobile");buttons.forEach(b=>b.setAttribute("aria-pressed",String(button===b)))}));</script></body></html>

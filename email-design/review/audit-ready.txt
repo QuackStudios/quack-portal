@@ -1,0 +1,19 @@
+Your Quack Studios website audit is ready
+
+Hi Maya,
+
+We’ve completed our review for Fieldwork Studio.
+
+The interactive report takes you through the findings and the improvements we’d tackle first.
+
+Findings — See what’s working and where visitors may run into friction.
+
+Priorities — See the changes we’d put first and why.
+
+View the interactive audit: https://example.invalid/audit/shared/sample-report#sample
+
+This private link expires after seven days. It opens directly in your browser.
+
+Quack Studios
+
+You’re receiving this because you requested a website audit from Quack Studios.

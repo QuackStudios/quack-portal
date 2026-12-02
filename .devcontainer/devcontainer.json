@@ -1,0 +1,11 @@
+{
+  "name": "Quack Portal",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [4173],
+  "portsAttributes": {
+    "4173": {
+      "label": "Quack Portal demo"
+    }
+  }
+}

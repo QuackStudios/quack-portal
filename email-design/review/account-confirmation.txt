@@ -1,0 +1,11 @@
+Confirm your Quack Portal email
+
+Confirm this email address to finish setting up your Quack Portal account.
+
+Confirm your email: https://example.invalid/verify/sample
+
+If you didn’t request this, you can ignore this email.
+
+Quack Studios
+
+Quack Portal · Quack Studios

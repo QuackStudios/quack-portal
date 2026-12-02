@@ -99,6 +99,16 @@ export function realtimeReading(result,timezone) {
   return '<div class="workspace-summary"><div><strong>'+(count==null?'Active users':'Active users · '+num(count))+'</strong><small>'+
     e([status,result?.fetchedAt?'Updated '+syncTime(result.fetchedAt,timezone):''].filter(Boolean).join(' · ')||'Checking Google Analytics…')+'</small></div></div>';
 }
+function reportStats(metrics) {
+  return '<dl class="report-stats">'+metrics.map(([label,value])=>
+    '<div><dt>'+e(label)+'</dt><dd class="kpi-value">'+e(value)+'</dd></div>').join('')+'</dl>';
+}
+function searchBreakdown(rows,title,dimension) {
+  if (!rows.length) return '';
+  return '<table class="search-breakdown"><caption>'+e(title)+'</caption><thead><tr><th scope="col">'+e(dimension)+
+    '</th><th scope="col">Clicks</th><th scope="col">Impressions</th></tr></thead><tbody>'+
+    rows.map(row=>'<tr><th scope="row">'+e(row.keys?.[0])+'</th><td>'+num(row.clicks)+'</td><td>'+num(row.impressions)+'</td></tr>').join('')+'</tbody></table>';
+}
 function liveAnalytics(ctx) {
   const ga=ctx.data.reports.find(item=>item.provider==='ga4');
   const gsc=ctx.data.reports.find(item=>item.provider==='gsc');
@@ -120,24 +130,27 @@ function liveAnalytics(ctx) {
   const bars=rows=>'<div class="padded-bars">'+rows.map(item=>line(item.label||'Unspecified',num(item.sessions),sessions>0?Math.min(100,100*item.sessions/sessions):0)).join('')+'</div>';
   const organic=gsc?.payload.totals;
   const waiting=value?'Google returned no rows for this period.':ctx.days===30?'Reporting appears after the connected property syncs.':'Automatic reports cover the 30-day view.';
-  const searchRows=(rows,title)=>rows.length?'<h3>'+title+'</h3><div class="table-wrap"><table><thead><tr><th>'+title+'</th><th>Clicks</th><th>Impressions</th></tr></thead><tbody>'+
-    rows.map(row=>'<tr><th scope="row">'+e(row.keys?.[0])+'</th><td>'+num(row.clicks)+'</td><td>'+num(row.impressions)+'</td></tr>').join('')+'</tbody></table></div>':'';
-  const overview=value?'<ul class="notes"><li>Active users · '+num(value.totals.activeUsers)+'</li><li>Engaged sessions · '+num(value.totals.engagedSessions)+
-    '</li><li>Engagement rate · '+percent(value.totals.engagementRate)+'</li><li>Key events · '+num(value.totals.keyEvents)+'</li></ul>'+
+  const overview=value?reportStats([
+    ['Active users',num(value.totals.activeUsers)],['Engaged sessions',num(value.totals.engagedSessions)],
+    ['Engagement rate',percent(value.totals.engagementRate)],['Key events',num(value.totals.keyEvents)]
+  ])+
     (value.sampledOrLimited?'<p class="panel-foot">Google flagged limited reporting for this period.</p>':'')+
     (value.timezone!==ctx.org.timezone?'<p class="panel-foot">GA4 and the workspace use different time zones. Enquiry conversion is unavailable.</p>':''):'';
+  const breakdowns=organic?searchBreakdown(gsc.payload.queries,'Top queries','Query')+searchBreakdown(gsc.payload.pages,'Top pages','Page'):'';
   return page('Website Analytics','Traffic, acquisition and landing pages for '+rangeLabel(ctx.range)+'.',
     metricCards(ctx)+(ctx.data.connections?.some(item=>item.realtimeEnabled)?panel('Live Analytics','GA4 active users in the last 30 minutes',
       '<div id="realtime-reading" aria-live="polite">'+realtimeReading(ctx.realtime,ctx.org.timezone)+'</div>'):'')+
-    (ga?panel('GA4 engagement',asOf(ga)+' · '+(value.timezone||'Property time'),overview+warning(ga)):'')+
+    (ga?panel('GA4 engagement',asOf(ga)+' · '+(value.timezone||'Property time'),overview+warning(ga),'','report-panel'):'')+
     '<div class="dashboard-grid">'+trend(ctx)+panel('Acquisition channels','Website sessions',value?.channels.length?bars(value.channels):empty('No acquisition data',waiting,'link'))+'</div>'+
     '<div class="dashboard-grid">'+panel('Landing pages','Top pages by website sessions',value?.pages.length?bars(value.pages):empty('No landing pages',waiting,'globe'))+
     panel('Devices','Website sessions',value?.devices.length?bars(value.devices):empty('No device data',waiting,'link'))+'</div>'+
     panel('Search Console',gsc?asOf(gsc)+' · Pacific time':'Organic search clicks, impressions and queries',
-      organic?'<ul class="notes"><li>Clicks · '+num(organic.clicks)+'</li><li>Impressions · '+num(organic.impressions)+'</li><li>Click-through rate · '+
-        percent(organic.ctr)+'</li><li>Average position · '+num(organic.position)+'</li></ul>'+
-        searchRows(gsc.payload.queries,'Top queries')+searchRows(gsc.payload.pages,'Top pages')+warning(gsc):
-        empty('No Search Console data',gsc?'Google returned no finalised rows for this period.':'Reporting appears here after a connected property syncs.','search')+(gsc?warning(gsc):''),textButton('View integration','integration:gsc')));
+      organic?reportStats([
+        ['Clicks',num(organic.clicks)],['Impressions',num(organic.impressions)],
+        ['Click-through rate',percent(organic.ctr)],['Average position',num(organic.position)]
+      ])+(breakdowns?'<div class="search-breakdowns">'+breakdowns+'</div>':'')+warning(gsc):
+        empty('No Search Console data',gsc?'Google returned no finalised rows for this period.':'Reporting appears here after a connected property syncs.','search')+(gsc?warning(gsc):''),
+      textButton('View integration','integration:gsc'),'report-panel'));
 }
 function page(title, description, content, control = '') {
   return '<header class="page-heading"><div><h1>'+e(title)+'</h1><p>'+e(description)+'</p></div>'+control+'</header>'+content;

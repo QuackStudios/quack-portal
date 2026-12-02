@@ -1140,6 +1140,92 @@ svg {
   font-size: 0.77rem;
   color: var(--muted);
 }
+.report-panel {
+  --report-inset: 21px;
+}
+.report-panel .panel-heading-label {
+  overflow-wrap: anywhere;
+}
+.report-panel .panel-foot {
+  margin-inline: var(--report-inset);
+}
+.report-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 2px var(--report-inset) 15px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--border);
+}
+.report-stats > div {
+  min-width: 0;
+  padding: 12px 16px;
+  background: var(--surface-2);
+}
+.report-stats dt {
+  color: var(--muted);
+  font-size: 0.83rem;
+  font-weight: 640;
+}
+.report-stats dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.search-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+  gap: 18px;
+  margin: 0 var(--report-inset) 15px;
+}
+.search-breakdown {
+  table-layout: fixed;
+}
+.search-breakdown caption {
+  padding: 3px 0 8px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+}
+.search-breakdown th,
+.search-breakdown td {
+  padding: 8px 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.search-breakdown thead th:nth-child(2) {
+  width: 4.5rem;
+}
+.search-breakdown thead th:nth-child(3) {
+  width: 6.5rem;
+}
+.search-breakdown th:not(:first-child),
+.search-breakdown td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.search-breakdown tbody tr:last-child {
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 480px) {
+  .report-panel .panel-heading {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .search-breakdown th,
+  .search-breakdown td {
+    padding-inline: 6px;
+  }
+  .search-breakdown thead th:nth-child(2) {
+    width: 3.25rem;
+  }
+  .search-breakdown thead th:nth-child(3) {
+    width: 5.5rem;
+  }
+}
 .badge {
   display: inline-flex;
   width: max-content;
@@ -1852,6 +1938,15 @@ dialog.drawer {
   }
   .panel-heading-label {
     gap: 11px;
+  }
+  .report-panel {
+    --report-inset: 14px;
+  }
+  .report-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-stats > div {
+    padding-inline: 12px;
   }
   .chart-legend {
     padding-left: 55px;

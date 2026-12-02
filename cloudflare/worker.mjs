@@ -7,7 +7,7 @@ import { config } from '../build/server/config.js';
 import { isPublicAuditPath } from '../build/server/audit-origin.js';
 import { runGoogleSchedule } from '../build/server/google-schedule.js';
 import { recoverAuditMail } from '../build/server/audit-mail.js';
-import { runAuditCrm } from '../build/server/audit-workflow.js';
+import { recoverAuditMakeWakes, runAuditCrm } from '../build/server/audit-workflow.js';
 
 z.config({ jitless: true });
 
@@ -52,6 +52,7 @@ export default {
     const tasks=[
       ['Google scheduled reporting',runGoogleSchedule(env,database)],
       ['Audit email recovery',recoverAuditMail(database,env)],
+      ['Audit Make wake recovery',recoverAuditMakeWakes(database,env)],
       ['Audit CRM processing',runAuditCrm(database,env)]
     ];
     const results=await Promise.allSettled(tasks.map(([,task])=>task));

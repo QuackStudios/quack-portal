@@ -23,7 +23,7 @@ import { criteria } from '../src/audit-model.mjs';
 import { prospectAuditOrg, prospectAuditSite } from '../build/server/audit-scope.js';
 import { isPublicAuditPath } from '../build/server/audit-origin.js';
 import { recoverAuditMail } from '../build/server/audit-mail.js';
-import { runAuditCrm } from '../build/server/audit-workflow.js';
+import { recoverAuditMakeWakes, runAuditCrm } from '../build/server/audit-workflow.js';
 import { auditEmailPreview, legacyAuditEmail } from '../build/server/audit-email-template.js';
 
 const env=config({ NODE_ENV:'test',DATABASE_URL:'test',
@@ -632,9 +632,19 @@ test('Make wake sends only the versioned request ID and keeps a failed wake reco
   await pg.query("update quack.website_audit_requests set make_wake_at=now()-interval '31 seconds' where id=$1",[id]);
   assert.deepEqual((await call('POST',review+'/request/retry','agency')).json(),{status:'queued',wakeAccepted:true});
   assert.equal((await call('GET',review,'agency')).json().intake.makeWakeState,'accepted');
+  const recoveryConfig={...configured,auditProductionHost:true,auditIntakeEnabled:true};
+  assert.equal((await recoverAuditMakeWakes(pgPool(pg),recoveryConfig)).status,'idle');
+  const ageWake=()=>pg.query("update quack.website_audit_requests set make_wake_at=now()-interval '6 minutes' where id=$1",[id]);
+  await ageWake();
+  assert.equal((await recoverAuditMakeWakes(pgPool(pg),{...recoveryConfig,auditIntakeEnabled:false})).status,'disabled');
+  assert.equal((await recoverAuditMakeWakes(pgPool(pg),recoveryConfig)).status,'wake_accepted');
+  assert.equal(wakes,3);
   const result=await call('POST',path+'claim',null,{auditId:id},make);
   assert.equal(result.json().request.auditId,id);
   assert.equal((await call('POST',path+'claim',null,{auditId:id},make)).json().request,null);
+  await ageWake();
+  assert.equal((await recoverAuditMakeWakes(pgPool(pg),recoveryConfig)).status,'idle');
+  assert.equal(wakes,3);
 });
 
 test('production CRM preflight verifies the dedicated credential and pinned pipeline with writes disabled',async t=>{

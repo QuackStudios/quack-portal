@@ -29,13 +29,18 @@ function authorised(request:FastifyRequest,key?:string) {
   if(!header||!/^Bearer [a-fA-F0-9]{64}$/.test(header)||
     !timingSafeEqual(Buffer.from(header.slice(7),'hex'),Buffer.from(key,'hex'))) throw forbidden();
 }
-export async function wakeAuditMake(pool:Database,env:Config,auditId:string) {
+const recoverableMakeWake=`archived_at is null and dispatched_at is null
+  and created_at>now()-interval '1 day' and make_wake_attempts<5
+  and (make_wake_at is null or make_wake_at<now()-interval '5 minutes')`;
+
+export async function wakeAuditMake(pool:Database,env:Config,auditId:string,recovering=false) {
   if(!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY) return false;
   const {rows:[job]}=await auditScope(pool,db=>db.query<{make_wake_attempts:number}>(`update quack.website_audit_requests
     set make_wake_at=now(),make_wake_attempts=make_wake_attempts+1,make_wake_state='sending'
     where id=$1 and archived_at is null and dispatched_at is null
       and (make_wake_at is null or make_wake_at<now()-interval '30 seconds')
-    returning make_wake_attempts`,[auditId]));
+      and (not $2::boolean or (${recoverableMakeWake}))
+    returning make_wake_attempts`,[auditId,recovering]));
   if(!job) return true;
   let accepted=false;
   try {
@@ -43,10 +48,19 @@ export async function wakeAuditMake(pool:Database,env:Config,auditId:string) {
       headers:{'x-make-apikey':env.AUDIT_MAKE_WAKE_KEY,'Content-Type':'application/json'},
       body:JSON.stringify({version:1,event:'audit.requested',auditId})});
     accepted=response.ok;
-  } catch { /* The claim remains available to Make's scheduled recovery. */ }
+  } catch { /* Scheduled recovery can wake Make again while the claim is pending. */ }
   await auditScope(pool,db=>db.query(`update quack.website_audit_requests set make_wake_state=$3
     where id=$1 and make_wake_attempts=$2`,[auditId,job.make_wake_attempts,accepted?'accepted':'failed']));
   return accepted;
+}
+export async function recoverAuditMakeWakes(pool:Database,env:Config) {
+  if(!env.auditProductionHost||!env.auditIntakeEnabled||!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY) {
+    return {status:'disabled'};
+  }
+  const {rows}=await auditScope(pool,db=>db.query<{id:string}>(`select id from quack.website_audit_requests
+    where ${recoverableMakeWake} order by created_at,id limit 5`));
+  const results=await Promise.all(rows.map(({id})=>wakeAuditMake(pool,env,id,true)));
+  return {status:results.includes(false)?'wake_failed':results.length?'wake_accepted':'idle'};
 }
 function auditScope<T>(pool:Database,run:(db:Transaction)=>Promise<T>) {
   return transaction(pool,async db=>{

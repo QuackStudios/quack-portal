@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +9,29 @@ const id=/^[a-f0-9]{32}$/;
 const required=['SUPABASE_ANON_KEY','INGESTION_MASTER_KEY','AUDIT_REQUEST_KEY','AUDIT_MAKE_KEY','AUDIT_INGEST_KEY',
   'AUDIT_RESEND_API_KEY','AUDIT_EMAIL_FROM','AUDIT_EMAIL_MODE','CRM_TOKEN_KEY','CRM_HIGHLEVEL_CREDENTIALS','AUDIT_CRM_ORG_ID'];
 const dashboardManaged=/^(?:AUDIT_|CRM_|.*(?:_KEY|_TOKEN|_SECRET|_CREDENTIALS)$|INVITATION_FROM$)/;
-const read=name=>readFile(new URL(name,root),'utf8').then(JSON.parse);
+async function readConfig(target) {
+  const name='wrangler.'+target+'.jsonc';
+  const file=new URL(name,root);
+  const workersBuild=process.env.WORKERS_CI==='1';
+  const secret='WRANGLER_'+target.toUpperCase()+'_CONFIG';
+  const source=workersBuild?secret:name;
+  const contents=workersBuild?process.env[secret]:await readFile(file,'utf8').catch(error=>{
+    if(error.code==='ENOENT') throw new Error('Prepare '+name+' from its example.');
+    throw error;
+  });
+  if(!contents?.trim()) throw new Error(source+' is empty or missing.');
+
+  let settings;
+  try {
+    settings=JSON.parse(contents.trim());
+  } catch {
+    throw new Error(source+' must contain the complete Wrangler configuration as valid JSON.');
+  }
+  if(settings?.name!=='quack-portal-'+target) throw new Error(source+' must target quack-portal-'+target+'.');
+  if(workersBuild) await writeFile(file,JSON.stringify(settings),{mode:0o600});
+  return settings;
+}
+
 function wrangler(args,quiet=false) {
   const run=spawnSync(process.execPath,[cli,...args],{cwd:root,encoding:'utf8',windowsHide:true,
     stdio:quiet?'pipe':'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -33,11 +55,11 @@ export async function deployWorker(target,args) {
       throw new Error('Use staging or production with optional --dry-run or --preflight.');
     }
     const configFile='wrangler.'+target+'.jsonc';
-    const settings=await read(configFile).catch(()=>{throw new Error('Prepare '+configFile+' from its example.');});
+    const settings=await readConfig(target);
     const production=target==='production';
     const binding=settings.hyperdrive?.[0];
     const origin=settings.vars?.PORTAL_ORIGIN??'';
-    if(settings.name!=='quack-portal-'+target||settings.main!=='cloudflare/worker.mjs'||
+    if(settings.main!=='cloudflare/worker.mjs'||
       settings.preview_urls!==false||!id.test(settings.account_id??'')||settings.hyperdrive?.length!==1||
       binding?.binding!=='QUACK_DB'||Object.keys(settings.vars??{}).some(key=>dashboardManaged.test(key))) {
       throw new Error('Worker target, bindings or dashboard-managed variables do not match the release configuration.');
@@ -55,10 +77,10 @@ export async function deployWorker(target,args) {
     }
     const dry=args.includes('--dry-run');
     if(!dry) {
+      const staging=production?await readConfig('staging'):null;
       const workerProject=hyperdriveProject(binding,configFile);
       if(!workerProject) throw new Error('Worker Hyperdrive does not identify a matching Supabase project.');
       if(production) {
-        const staging=await read('wrangler.staging.jsonc');
         const expected=/^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(settings.vars?.SUPABASE_URL)?.[1];
         const stageProject=hyperdriveProject(staging.hyperdrive[0],'wrangler.staging.jsonc');
         if(!expected||workerProject!==expected||!stageProject||stageProject===workerProject||staging.hyperdrive[0].id===binding.id) {

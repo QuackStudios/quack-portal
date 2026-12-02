@@ -47,7 +47,7 @@ async function resolveHost(host, signal) {
 
 const maxBody = 1024 * 1024;
 const redirectCodes = new Set([301,302,303,307,308]);
-function targetUrl(value, base) {
+export function evidenceTargetUrl(value, base) {
   const url = new URL(value, base);
   if (url.protocol !== 'https:' || url.username || url.password || url.port || url.href.length > 2048 ||
       !/^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{1,62}$/.test(url.hostname) ||
@@ -56,10 +56,22 @@ function targetUrl(value, base) {
   return url;
 }
 
-function pinnedGet(url, address, signal) {
+export async function publicEvidenceAddresses(host, signal, resolve = resolveHost) {
+  const addresses = await resolve(host, signal);
+  if (!addresses.length || !addresses.every(isPublicEvidenceAddress)) throw new Error('Non-public evidence destination');
+  return addresses;
+}
+
+export function matchesEvidencePeer(address, peer) {
   const family = isIP(address);
+  if (!family || !peer || isIP(peer) !== family) return false;
   const socketFamily = family === 4 ? 'ipv4' : 'ipv6';
   const normalise = ip => new SocketAddress({address:ip, family:socketFamily}).address;
+  return normalise(peer) === normalise(address);
+}
+
+function pinnedGet(url, address, signal) {
+  const family = isIP(address);
   return new Promise((resolve, reject) => {
     // Only a literal IP is passed to the dialler. The original hostname is used for Host, SNI and certificate verification.
     const outgoing = request({hostname:address, port:443, family, servername:url.hostname, rejectUnauthorized:true,
@@ -67,7 +79,7 @@ function pinnedGet(url, address, signal) {
       headers:{Host:url.hostname, Accept:'text/html', 'Accept-Encoding':'identity', 'User-Agent':'QuackStudiosAudit/1.0'}}, async response => {
       try {
         const peer = response.socket.remoteAddress;
-        if (!peer || normalise(peer) !== normalise(address)) throw new Error('Unexpected evidence connection peer');
+        if (!matchesEvidencePeer(address,peer)) throw new Error('Unexpected evidence connection peer');
         if (redirectCodes.has(response.statusCode)) {
           response.destroy();
           if (!response.headers.location) throw new Error('Missing evidence redirect location');
@@ -97,17 +109,16 @@ function pinnedGet(url, address, signal) {
 
 export async function collectStaticAuditEvidence(value, {resolve = resolveHost, get = pinnedGet} = {}) {
   const signal = AbortSignal.timeout(12000);
-  let url = targetUrl(value);
+  let url = evidenceTargetUrl(value);
   const connections = [];
   for (let hop = 0; hop <= 3; hop++) {
-    const addresses = await resolve(url.hostname, signal);
-    if (!addresses.length || !addresses.every(isPublicEvidenceAddress)) throw new Error('Non-public evidence destination');
+    const addresses = await publicEvidenceAddresses(url.hostname,signal,resolve);
     const response = await get(url, addresses[0], signal);
     connections.push({hostname:url.hostname, address:response.peer});
     if (response.location === undefined) return {source:'static_html', finalUrl:url.href, html:response.html, connections,
       unavailable:['rendered_screenshots','live_performance','browser_subresources']};
     if (hop === 3) break;
-    url = targetUrl(response.location, url);
+    url = evidenceTargetUrl(response.location, url);
   }
   throw new Error('Evidence redirect limit exceeded');
 }

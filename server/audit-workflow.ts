@@ -1,15 +1,15 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
-import type {FastifyInstance,FastifyRequest} from 'fastify';
+import type {FastifyInstance,FastifyReply,FastifyRequest} from 'fastify';
 import {z} from 'zod';
-import {prospectAuditOrg,prospectAuditSite} from './audit-scope.js';
+import {controlledAuditId,controlledAuditWebsite,prospectAuditOrg,prospectAuditSite} from './audit-scope.js';
 import type {Config} from './config.js';
 import {audit,forbidden,HttpError,missing,scope,text,transaction,uuid,type Database,type Transaction} from './core.js';
 import {auditCrmWriteAvailable,crmAccount,validateAuditCrmMapping} from './crm.js';
-import {auditMailProviderRecipient,deliverAuditMail} from './audit-mail.js';
+import {auditMailMode,auditMailProviderRecipient,deliverAuditMail} from './audit-mail.js';
 import {CrmFailure} from './crm-provider.js';
 
 const base='/api/audit-workflow/';
-export const auditWorkflowPath=/^\/api\/audit-workflow\/(requests|claim|crm|crm-preflight|delivered|acknowledge)$/;
+export const auditWorkflowPath=/^\/api\/audit-workflow\/(requests|controlled-request|claim|crm|crm-preflight|delivered|acknowledge)$/;
 const limit={config:{rateLimit:{max:30,timeWindow:'1 minute'}}};
 const safeWebsite=z.url({protocol:/^https$/}).max(300).transform(value=>new URL(value))
   .refine(url=>!url.username&&!url.password&&!url.port&&!url.search&&!url.hash&&url.pathname==='/'&&
@@ -58,10 +58,16 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
   log:(request:FastifyRequest,level:'info'|'error',fields:Record<string,unknown>,message:string)=>void,
   background?:(work:Promise<void>)=>void) {
   const scoped=<T>(run:(db:Transaction)=>Promise<T>)=>auditScope(pool,run);
-  app.post(base+'requests',limit,async(request,reply)=>{
-    authorised(request,env.AUDIT_REQUEST_KEY);
-    if(!env.auditIntakeEnabled) throw new HttpError(503,'audit_intake_closed','Audit intake is currently closed.');
+  const submit=(controlled:boolean)=>async(request:FastifyRequest,reply:FastifyReply)=>{
+    authorised(request,controlled?env.AUDIT_MAKE_KEY:env.AUDIT_REQUEST_KEY);
+    if(controlled?(!env.auditProductionHost||env.auditIntakeEnabled||!env.AUDIT_CONTROLLED_TEST_EMAIL):!env.auditIntakeEnabled) {
+      throw new HttpError(503,'audit_intake_closed','Audit intake is currently closed.');
+    }
     const {honeypot:_ignored,...body}=intake.parse(request.body);
+    if(controlled&&(body.id!==controlledAuditId||body.websiteUrl!==controlledAuditWebsite||body.email!==env.AUDIT_CONTROLLED_TEST_EMAIL||body.consent.marketing)) {
+      throw forbidden();
+    }
+    const mailMode=auditMailMode(env,body.id);
     const hash=createHash('sha256').update(JSON.stringify(body)).digest('hex');
     const inserted=await scoped(async db=>{
       await db.query('select pg_advisory_xact_lock(681412073,hashtext($1))',[body.email]);
@@ -86,14 +92,14 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
         const {rows:[old]}=await db.query('select body_hash from quack.website_audit_requests where id=$1',[body.id]);
         if(old.body_hash!==hash) throw new HttpError(409,'audit_request_conflict','This request ID already belongs to a different submission.');
       } else {
-        if(env.AUDIT_EMAIL_MODE!=='disabled') await db.query(`insert into quack.website_audit_mail(org_id,audit_id,kind,revision,mode,state)
-          values($1,$2,'acknowledgement',0,$3,'queued')`,[prospectAuditOrg,body.id,env.AUDIT_EMAIL_MODE]);
+        if(mailMode!=='disabled') await db.query(`insert into quack.website_audit_mail(org_id,audit_id,kind,revision,mode,state)
+          values($1,$2,'acknowledgement',0,$3,'queued')`,[prospectAuditOrg,body.id,mailMode]);
         await audit(db,prospectAuditOrg,null,'website_audit.requested',body.id);
       }
       return result.rowCount===1;
     });
     if(inserted) {
-      const fields={auditId:body.id,mode:env.AUDIT_EMAIL_MODE};
+      const fields={auditId:body.id,mode:mailMode};
       const downstream=Promise.allSettled([deliverAuditMail(pool,env,body.id,'acknowledgement'),wakeAuditMake(pool,env,body.id)]).then(([mail,wake])=>{
         if(mail.status==='fulfilled') log(request,'info',{...fields,...mail.value},'Audit acknowledgement processed');
         else log(request,'error',fields,'Audit acknowledgement processing failed');
@@ -103,7 +109,9 @@ export function auditWorkflowRoutes(app:FastifyInstance,pool:Database,env:Config
       else await downstream;
     }
     return reply.code(inserted?201:200).send({auditId:body.id,status:'queued'});
-  });
+  };
+  app.post(base+'requests',limit,submit(false));
+  app.post(base+'controlled-request',limit,submit(true));
   app.post(base+'acknowledge',limit,request=>{
     authorised(request,env.AUDIT_MAKE_KEY);
     const {auditId}=z.strictObject({auditId:uuid}).parse(request.body);

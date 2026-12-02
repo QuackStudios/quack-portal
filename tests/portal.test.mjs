@@ -264,6 +264,32 @@ test('workspace CRM protects private credentials and data, verifies locations, p
   assert.equal((await pg.query('select org_id from quack.crm_snapshots where org_id=$1',[ids.a])).rows.length,0);
 });
 
+test('controlled production intake admits only the reserved request while public intake is closed',async t=>{
+  const {state}=testCrmProvider(t);
+  const crm={...crmFixture,auditProductionHost:true,auditIntakeEnabled:false,AUDIT_CONTROLLED_TEST_EMAIL:'tester@example.com',
+    AUDIT_EMAIL_FROM:'sender@example.test',AUDIT_RESEND_API_KEY:'mock-audit'};
+  const {call,pg}=await fixture(t,{crm});
+  const make={authorization:'Bearer '+crm.AUDIT_MAKE_KEY};
+  const intake={authorization:'Bearer '+crm.AUDIT_REQUEST_KEY};
+  const body={id:'a6306c48-561c-4ab2-ae7c-03f4429439bb',firstName:'Test',lastName:'Operator',businessName:'Quack Studios',
+    email:'tester@example.com',phone:'0400000010',websiteUrl:'https://quackstudios.com.au/',
+    consent:{auditContact:true,privacyNoticeVersion:'v1'}};
+  const submit=(candidate,headers=make)=>call('POST','/api/audit-workflow/controlled-request',null,candidate,headers);
+  assert.equal((await call('POST','/api/audit-workflow/requests',null,body,intake)).statusCode,503);
+  assert.equal((await submit(body,intake)).statusCode,403);
+  assert.equal((await submit({...body,id:'40000000-0000-4000-8000-000000000077'})).statusCode,403);
+  assert.equal((await submit({...body,email:'other@example.com'})).statusCode,403);
+  assert.equal((await submit({...body,websiteUrl:'https://example.com/'})).statusCode,403);
+  assert.equal((await submit({...body,consent:{...body.consent,marketing:true}})).statusCode,403);
+  assert.equal((await submit(body)).statusCode,201);
+  assert.equal((await submit(body)).statusCode,200);
+  assert.equal((await submit({...body,businessName:'Other Business'})).statusCode,409);
+  assert.deepEqual((await pg.query('select id from quack.website_audit_requests')).rows,[{id:body.id}]);
+  assert.equal(state.emails.length,1);
+  assert.equal(state.emails[0].body.to,body.email);
+  assert.equal((await call('POST','/api/audit-workflow/crm',null,{},make)).json().status,'disabled');
+});
+
 test('audit intake is idempotent and uses the workspace adapter only for explicitly isolated CRM writes',async t=>{
   const {state}=testCrmProvider(t);
   const crm={...crmFixture,CRM_TEST_WRITE_ORG:ids.a,CRM_TEST_WRITE_LOCATION:'locA',

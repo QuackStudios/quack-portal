@@ -5,7 +5,7 @@ import type { sessions } from './auth.js';
 import type { Config } from './config.js';
 import { clientReport, delivery, deliveryImages, edits, parseReport } from './audit-contract.js';
 import { auditShareRoutes } from './audit-shares.js';
-import { auditEmailPreview, auditMailHistory, auditMailProviderRecipient, deliverAuditMail } from './audit-mail.js';
+import { auditEmailPreview, auditMailHistory, auditMailMode, auditMailProviderRecipient, deliverAuditMail } from './audit-mail.js';
 import { wakeAuditMake } from './audit-workflow.js';
 import { prospectAuditOrg, prospectAuditSite } from './audit-scope.js';
 import { agencyRole, audit, authorise, forbidden, HttpError, missing, orgParams, resourceParams, scope, transaction, uuid,
@@ -100,7 +100,7 @@ export function auditRoutes(app:FastifyInstance, pool:Database, env:Config, sess
       const {rows:[row]}=await db.query('select name,first_name,business_name,email,sent_at,archived_at from quack.website_audit_requests where id=$1',[id]);
       if(!row) throw missing();
       const {rows:[approved]}=await db.query('select revision from quack.website_audit_snapshots where org_id=$1 and id=$2',[org,id]);
-      return {revision:approved?.revision??null,mode:env.AUDIT_EMAIL_MODE,sentAt:row.sent_at,archivedAt:row.archived_at,
+      return {revision:approved?.revision??null,mode:auditMailMode(env,id),sentAt:row.sent_at,archivedAt:row.archived_at,
         stagingRecipientAllowed:env.AUDIT_EMAIL_MODE==='staging-test'?Boolean(auditMailProviderRecipient(env,row.email)):undefined,
         preview:approved?auditEmailPreview(row,'report',undefined,env.PORTAL_ORIGIN+'/'):null,history:await auditMailHistory(db,id)};
     });

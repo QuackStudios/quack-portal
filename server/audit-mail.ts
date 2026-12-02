@@ -1,7 +1,7 @@
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import type {Config} from './config.js';
 import {agencyRole,audit,HttpError,missing,scope,transaction,type Database,type Transaction} from './core.js';
-import {prospectAuditOrg} from './audit-scope.js';
+import {controlledAuditId,prospectAuditOrg} from './audit-scope.js';
 import {auditEmailPreview,legacyAuditEmail,type AuditEmailKind} from './audit-email-template.js';
 export {auditEmailPreview} from './audit-email-template.js';
 
@@ -19,7 +19,14 @@ function quotaReset(code:string|undefined,now=new Date()) {
   if(code==='daily_quota_exceeded') return new Date(Date.UTC(year,month,now.getUTCDate()+1,0,1));
 }
 
-export function auditMailProviderRecipient(env:Config,email:string) {
+export function auditMailMode(env:Config,id:string) {
+  return env.AUDIT_CONTROLLED_TEST_EMAIL&&id===controlledAuditId?'live':env.AUDIT_EMAIL_MODE;
+}
+
+export function auditMailProviderRecipient(env:Config,email:string,id?:string) {
+  if(env.AUDIT_CONTROLLED_TEST_EMAIL&&id===controlledAuditId) {
+    return email===env.AUDIT_CONTROLLED_TEST_EMAIL?email:undefined;
+  }
   if(env.AUDIT_EMAIL_MODE==='live') return email;
   const address=email.trim().toLowerCase();
   if(env.AUDIT_EMAIL_MODE==='staging-test'&&env.auditEmailTestAllowlist.has(address)) return address;
@@ -32,7 +39,8 @@ export async function auditMailHistory(db:Transaction,id:string) {
     order by created_at desc limit 10`,[id])).rows;
 }
 export async function recoverAuditMail(pool:Database,env:Config) {
-  const mode=env.AUDIT_EMAIL_MODE;
+  const restrictedId=env.AUDIT_CONTROLLED_TEST_EMAIL?controlledAuditId:null;
+  const mode=restrictedId?auditMailMode(env,restrictedId):env.AUDIT_EMAIL_MODE;
   if(mode==='disabled') return {state:'disabled'};
   const {rows:[job]}=await transaction(pool,async db=>{
     await scope(db,'org_id',prospectAuditOrg);
@@ -40,13 +48,14 @@ export async function recoverAuditMail(pool:Database,env:Config) {
       `select m.audit_id,m.kind,m.revision,m.authorised_by from quack.website_audit_mail m
       join quack.website_audit_requests r on (r.org_id,r.id)=(m.org_id,m.audit_id)
       where m.mode=$1 and m.state in ('queued','failed','sending')
+        and ($4::uuid is null or (m.audit_id=$4 and r.email=$5))
         and (m.kind='acknowledgement' or (m.retry_at is not null and m.authorised_by is not null and r.sent_at is null))
         and r.archived_at is null and m.window_attempts<5 and (m.retry_at is null or m.retry_at<=now())
         and (m.error_code is null or m.error_code<>all($3::text[]))
         and ($1<>'staging-test' or m.attempts=0 or lower(trim(r.email))=any($2::text[]))
         and (m.last_attempt_at is null or m.last_attempt_at<now()-interval '2 minutes')
         and (m.window_started_at is null or m.window_started_at>now()-interval '23 hours')
-      order by m.last_attempt_at nulls first,m.created_at,m.audit_id limit 1`,[mode,[...env.auditEmailTestAllowlist],manualRecoveryCodes]);
+      order by m.last_attempt_at nulls first,m.created_at,m.audit_id limit 1`,[mode,[...env.auditEmailTestAllowlist],manualRecoveryCodes,restrictedId,env.AUDIT_CONTROLLED_TEST_EMAIL??null]);
   });
   if(!job) return {state:'idle'};
   try {
@@ -65,7 +74,7 @@ export async function recoverAuditMail(pool:Database,env:Config) {
 }
 
 export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:AuditEmailKind,revision=0,userId?:string,recovering=false) {
-  const mode=env.AUDIT_EMAIL_MODE;
+  const mode=auditMailMode(env,id);
   if(mode==='disabled') {
     if(kind==='acknowledgement') return {state:'disabled'};
     throw new HttpError(503,'audit_mail_disabled','Audit email is disabled on this host.');
@@ -82,6 +91,9 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
     const {rows:[request]}=await db.query<Recipient&{sent_at:Date|null}>(`select name,email,first_name,business_name,sent_at
       from quack.website_audit_requests where id=$1 and archived_at is null for update`,[id]);
     if(!request) throw missing();
+    if(env.AUDIT_CONTROLLED_TEST_EMAIL&&id===controlledAuditId&&request.email!==env.AUDIT_CONTROLLED_TEST_EMAIL) {
+      throw new HttpError(409,'recipient_not_allowlisted','The saved request does not match the controlled audit recipient.');
+    }
     if(kind==='report') {
       if(!userId) throw missing();
       const approved=await db.query('select 1 from quack.website_audit_snapshots where org_id=$1 and id=$2 and revision=$3',
@@ -102,7 +114,7 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
         return {state:'failed',errorCode:'report_authorisation_unavailable'};
       }
     }
-    const recipient=auditMailProviderRecipient(env,request.email);
+    const recipient=auditMailProviderRecipient(env,request.email,id);
     if(recipient) {
       const {rows:[previous]}=await db.query<{state:string}>(`select state from quack.website_audit_mail
         where (audit_id,kind,revision)=($1,$2,$3) and mode<>$4 and mode in ('staging-test','live')
@@ -186,7 +198,7 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
   let providerStatus:number|undefined,providerErrorCode:string|undefined;
   try {
     // Gate the exact outbound recipient here, including retries and manual acknowledgement requests.
-    if(auditMailProviderRecipient(env,job.recipient)!==job.recipient) errorCode='recipient_not_allowlisted';
+    if(auditMailProviderRecipient(env,job.recipient,id)!==job.recipient) errorCode='recipient_not_allowlisted';
     else {
       const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
         headers:{Authorization:'Bearer '+env.AUDIT_RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'audit/'+id+'/'+kind+'/'+revision},

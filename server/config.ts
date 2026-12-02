@@ -27,6 +27,7 @@ const environment = z.object({
   CRM_AUDIT_HIGHLEVEL_TOKEN: z.string().regex(/^[\x21-\x7e]{12,4096}$/).optional(),
   AUDIT_REQUEST_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   AUDIT_INTAKE_ENABLED: z.enum(['true','false']).optional(),
+  AUDIT_CONTROLLED_TEST_EMAIL: z.string().trim().pipe(z.email()).transform(value=>value.toLowerCase()).optional(),
   AUDIT_MAKE_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   AUDIT_CRM_ORG_ID: z.uuid().optional(),
   AUDIT_EMAIL_MODE: z.enum(['disabled','simulate','staging-test','live']).default('disabled'),
@@ -95,6 +96,11 @@ export function config(input = process.env) {
   const productionPortal=env.NODE_ENV==='production'&&liveOrigin(origin);
   const liveAuditHost=productionPortal&&liveOrigin(new URL(auditPublicOrigin));
   const auditIntakeEnabled=env.AUDIT_INTAKE_ENABLED?env.AUDIT_INTAKE_ENABLED==='true':!productionPortal;
+  if(env.AUDIT_CONTROLLED_TEST_EMAIL&&(origin.origin!=='https://portal.quackstudios.com.au'||!productionPortal||auditIntakeEnabled||
+    env.AUDIT_EMAIL_MODE!=='disabled'||env.CRM_AUDIT_WRITE_MODE!=='disabled'||!liveAuditHost||!env.AUDIT_RESEND_API_KEY||!env.AUDIT_EMAIL_FROM||
+    !env.AUDIT_MAKE_KEY||!env.AUDIT_MAKE_WAKE_URL||!env.AUDIT_MAKE_WAKE_KEY||!env.AUDIT_INGEST_KEY)) {
+    throw new Error('Controlled audit intake requires closed public intake, disabled global email and CRM modes, and production Make and sender bindings.');
+  }
   if(productionPortal&&auditIntakeEnabled) {
     const machineKeys=[env.AUDIT_REQUEST_KEY,env.AUDIT_MAKE_KEY,env.AUDIT_INGEST_KEY];
     if(!liveAuditHost||machineKeys.some(key=>!key)||new Set(machineKeys.map(key=>key?.toLowerCase())).size!==3||

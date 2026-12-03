@@ -365,7 +365,7 @@ textarea{resize:vertical}
 .editor-collection .editorial-panel { background: var(--paper, #fff); }
 .editor-evidence-options { display: grid; gap: .2rem; max-height: 18rem; overflow: auto; }
 .editor-evidence-options .review-check { margin: 0; }
-.editor-save-bar { position: sticky; top: 0; z-index: 3; margin-block: 1rem; padding: .7rem 0; background: #fff; border-bottom: 1px solid #d8d8d8; }
+.editor-save-bar { position: sticky; top: 72px; z-index: 3; margin-block: 1rem; padding: .7rem 0; background: #fff; border-bottom: 1px solid #d8d8d8; }
 .editor-save-bar p { margin-block: .2rem .55rem; }
 .editor-save-bar .review-status:empty { display: none; }
 .numeric-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .8rem; }
@@ -396,6 +396,9 @@ textarea{resize:vertical}
 .pro-form button[type=submit] { justify-self: start; }
 .pro-form .review-status { margin: 0; }
 .pro-form .review-status:empty { display: none; }
+@media (max-width: 760px) {
+  .editor-save-bar { top: 65px; }
+}
 @media (max-width: 700px) {
   .editor-fields { padding: .7rem; }
   .editorial-panel .form-label :is(input,select,textarea), .pro-form :is(input,textarea) { font-size: 1rem; }

@@ -1,6 +1,6 @@
 import { auditFields, measurementFields } from './audit-fields.mjs';
 import { mountEditor } from './audit-editor.mjs';
-import { scoreReport } from './audit-model.mjs';
+import { auditChapters, scoreReport } from './audit-model.mjs';
 import { add, button, el, frame, h, link, meta, p, title } from './audit-dom.mjs';
 
 function mountShareControls(actions) {
@@ -231,6 +231,7 @@ export function mountReview(root, initial, actions) {
 
   let changed = false;
   let busy = false;
+  let showScoreIssue = false;
   if (initial.measuredEvidence) report.measured_evidence = initial.measuredEvidence;
   const preview = link('Open saved preview', actions.preview);
   if (!demo) preview.target = '_blank';
@@ -242,6 +243,14 @@ export function mountReview(root, initial, actions) {
     }
   });
   const save = button('Save draft', 'primary', async () => {
+    const issue=editors.syncScores(scoreReport(report));
+    if (issue) {
+      showScoreIssue=true;
+      selectWorkspace('scoring');
+      issue();
+      announce('Resolve the highlighted criterion before saving.',true);
+      return;
+    }
     busy = true;
     sync();
     try {
@@ -250,6 +259,9 @@ export function mountReview(root, initial, actions) {
         ...(demo ? {} : {manual_evidence:editors.manual, measured_evidence:report.measured_evidence,
           correction_details:measurements.corrections.filter(item => item.reason || item.source_url)}) });
       revision = record.revision;
+      for (const image of Object.values(report.images)) {
+        if (image?.src && typeof image.src==='string') image.src=image.src.replace(/revision=\d+$/,'revision='+revision);
+      }
       changed = false;
       heading.querySelector('h1').textContent = report.client_name;
       announce('Changes saved. Open the saved preview to check revision ' + revision + '.');
@@ -281,6 +293,7 @@ export function mountReview(root, initial, actions) {
     try {
       await actions.approve(revision);
       confirm.close();
+      sizes.disconnect();
       renderApproved();
     } catch (error) {
       confirm.close();
@@ -302,9 +315,9 @@ export function mountReview(root, initial, actions) {
     statusLine.textContent = 'Revision ' + revision + ' · ' + (busy ? 'Saving…' : changed ? 'Unsaved edits' : 'Saved draft') +
       ' · ' + value + ' · ' + score.count + '/20 assessed · ' + score.weight + '% weighting' + (score.provisional ? ' · Provisional' : '');
     root.dataset.auditDirty = String(changed || busy);
-    for (const category of score.categories) {
-      const label = editors.categoryLabels.get(category.key);
-      if (label) label.textContent = category.name + ' · ' + (category.score === null ? 'N/A' : category.score + '/100') + ' · ' + category.count + '/4 assessed';
+    if (!editors.syncScores(score) && showScoreIssue) {
+      showScoreIssue=false;
+      announce('');
     }
     save.disabled = !changed || busy;
     approve.disabled = changed || busy || checks.some(label => !label.firstElementChild.checked);
@@ -313,23 +326,87 @@ export function mountReview(root, initial, actions) {
   }
   function update() {
     changed = true;
+    const current=sections.get(activeSection);
+    if (current) current.button.dataset.edited='true';
     checks.forEach(label => label.firstElementChild.checked = false);
     sync();
   }
-  const editor = el('section');
+  const editor = el('div','visual-workspace');
   const editors = auditFields(report,initial.sourceEvidence ?? [],update);
   const measurements = measurementFields(report,update);
-  const annotations = add(el('details','scope-details editorial-panel'),el('summary','','Screenshot annotations'),editor);
-  annotations.ontoggle = () => {
-    if (!annotations.open) return;
-    editor.replaceChildren();
-    mountEditor(editor, report, update, announce, editors);
-  };
-  editControls.push(annotations,editors.writing,measurements.area,...checks);
   const reviewHistory = actions.history ? mountHistory(actions.history) : null;
-  main.append(heading, add(el('div','editor-save-bar'),statusLine,message,add(el('div','controls'),save,preview)),
-    editors.writing, annotations, measurements.area, ...(reviewHistory ? [reviewHistory] : []),
-    add(el('section','ruled'),h('Editorial approval'),...checks,approve), confirm);
+  const approvalTitle = h('Editorial approval');
+  approvalTitle.tabIndex=-1;
+  const publication = add(el('section','ruled publication-checks'),approvalTitle,...checks,approve);
+  const sectionNav=el('nav','review-section-nav');
+  sectionNav.setAttribute('aria-label','Audit editor sections');
+  const workspaces=el('div','review-workspaces');
+  const sections=new Map();
+  let activeSection='introduction';
+  let mountedCanvas=false;
+  const content={
+    introduction:[editors.introduction,editors.evidencePanel,...(reviewHistory ? [reviewHistory] : [])],
+    executive:[editors.executive],
+    scoring:[editors.rubric],
+    evidence:[editor],
+    strategy:[editors.commentary],
+    technical:[editors.technical,measurements.area],
+    roadmap:[editors.roadmap,publication]
+  };
+  for (const [id,label] of auditChapters) {
+    const heading=el('h2','workspace-title',label);
+    heading.tabIndex=-1;
+    const panel=add(el('section','review-workspace'),heading,...content[id]);
+    panel.id='editor-'+id;
+    panel.setAttribute('aria-label',label);
+    const control=button(label,'review-section-link',()=>selectWorkspace(id,true));
+    control.setAttribute('aria-controls',panel.id);
+    sectionNav.append(control);
+    workspaces.append(panel);
+    sections.set(id,{panel,heading,button:control});
+  }
+  function revealActiveSection() {
+    const strip=sectionNav.getBoundingClientRect();
+    const control=sections.get(activeSection).button.getBoundingClientRect();
+    if (control.left<strip.left) sectionNav.scrollLeft-=strip.left-control.left;
+    if (control.right>strip.right) sectionNav.scrollLeft+=control.right-strip.right;
+  }
+  function selectWorkspace(id, focus=false) {
+    activeSection=id;
+    for (const [key,{panel,button}] of sections) {
+      panel.hidden=key!==id;
+      button.setAttribute('aria-current',key===id?'page':'false');
+    }
+    if (id==='evidence' && !mountedCanvas) {
+      mountEditor(editor,report,update,announce,editors);
+      mountedCanvas=true;
+    }
+    if (id==='roadmap') editors.refreshRoadmapAdvice();
+    revealActiveSection();
+    if (focus) {
+      const heading=sections.get(id).heading;
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start'});
+    }
+  }
+  const checkPublication=button('Publication checks','quiet',()=>{
+    selectWorkspace('roadmap');
+    approvalTitle.focus();
+    approvalTitle.scrollIntoView({block:'start'});
+  });
+  editControls.push(sectionNav,workspaces);
+  const toolbar=add(el('div','editor-save-bar'),statusLine,message,add(el('div','controls'),save,preview,checkPublication));
+  main.append(heading,toolbar,add(el('div','review-workspace-layout'),sectionNav,workspaces),confirm);
+  const sizes=new ResizeObserver(()=>{
+    if (!toolbar.isConnected) { sizes.disconnect(); return; }
+    main.style.setProperty('--review-mast-height',mast.offsetHeight+'px');
+    main.style.setProperty('--review-toolbar-height',toolbar.offsetHeight+'px');
+    revealActiveSection();
+  });
+  sizes.observe(mast);
+  sizes.observe(toolbar);
+  sizes.observe(sectionNav);
+  selectWorkspace(activeSection);
   sync();
   const guardUnload = event => {
     if (!root.isConnected) { window.removeEventListener('beforeunload',guardUnload); return; }

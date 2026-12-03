@@ -1896,6 +1896,9 @@ test('audit metric thresholds separate zero, unavailable and device-specific res
 test('website audit delivery, approval and screenshots remain private, immutable and revision scoped', async t => {
   const auditKey = '7c'.repeat(32);
   const browserPath = process.env.PLAYWRIGHT_BROWSER;
+  const screenshots=process.env.QUACK_REFINEMENT_SHOTS;
+  const desktopFixture=screenshots?await readFile(screenshots+'/fixture-desktop.png'):null;
+  const mobileFixture=screenshots?await readFile(screenshots+'/fixture-mobile.png'):null;
   const { app, call, pg } = await fixture(t, { auditKey, local: Boolean(browserPath) });
   const id = '40000000-0000-4000-8000-000000000001';
   const ingest = '/api/orgs/' + ids.a + '/audit-ingest/' + ids.siteA + '/' + id;
@@ -1907,7 +1910,7 @@ test('website audit delivery, approval and screenshots remain private, immutable
   });
   const timestamp = '2026-11-23T02:10:00Z';
   const url = 'https://a.example/';
-  const imageBytes = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
+  const imageBytes = desktopFixture?.toString('base64') ?? 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
   const sha256 = createHash('sha256').update(Buffer.from(imageBytes,'base64')).digest('hex');
   const unavailable = { url, measured_at:timestamp, status:'unavailable', performance:null, accessibility:null,
     best_practices:null, seo:null, lcp_ms:null, fcp_ms:null, tbt_ms:null, cls:null };
@@ -1929,7 +1932,7 @@ test('website audit delivery, approval and screenshots remain private, immutable
     consultant_insights:[], marketing:{ rewrites:[], journey:null },
     measured_evidence:{ mobile:unavailable, desktop:unavailable, offpage:{ url, measured_at:timestamp, status:'unavailable',
       coverage:'Provider data unavailable.', http_status:null,total_links:null,referring_domains:null,authority_score:null,spam_score:null,domains:[] } },
-    images:{ desktop:{ sha256, width:1, height:1, url, final_url:url, captured_at:timestamp, viewport_width:1,viewport_height:1,dpr:1,http_status:200 } },
+    images:{ desktop:{ sha256, width:desktopFixture?.readUInt32BE(16) ?? 1, height:desktopFixture?.readUInt32BE(20) ?? 1, url, final_url:url, captured_at:timestamp, viewport_width:1,viewport_height:1,dpr:1,http_status:200 } },
     evidence:[{ id:'capture',kind:'V',label:'Desktop first viewport',image_id:'desktop',visible_text:['Private extracted source marker'] }]
   };
   const payload = { status:'draft', report, image_bytes:{ desktop:imageBytes } };
@@ -1942,6 +1945,14 @@ test('website audit delivery, approval and screenshots remain private, immutable
   const bad = structuredClone(payload);
   bad.report.strategy.rubric.copy.voice = {score:3,evidence:'Invalid text',evidence_ids:['capture'],quotes:[{evidence_id:'capture',text:'fabricated quote'}]};
   assert.equal((await deliver(bad)).statusCode,422);
+  const padded = structuredClone(payload);
+  Object.assign(padded.report.measured_evidence.offpage,{status:'available',http_status:200,
+    backlink_records:[{source_domain:'actual.example',link_count:1,harmonic_rank:1,quality_rating:'Low',
+      is_suspicious:false,is_toxic:false},{source_domain:null,link_count:null,harmonic_rank:null,quality_rating:null,
+      is_suspicious:null,is_toxic:null}]});
+  const paddedResult=await deliver(padded);
+  assert.equal(paddedResult.statusCode,400);
+  assert.match(paddedResult.body,/backlink_records\.1\.source_domain/);
   const wrongImage = structuredClone(payload);
   wrongImage.report.images.desktop.width = 2;
   assert.equal((await deliver(wrongImage)).statusCode,422);
@@ -1980,8 +1991,9 @@ test('website audit delivery, approval and screenshots remain private, immutable
   const manualVisual = {id:'reviewer-visual',kind:'manual',label:'Reviewer visual check',evidence_type:'visual',
     url,secondary_url:'https://a.example/services',observation:'Reviewed the mobile layout and service page.'};
   patch.manual_evidence = [manual,manualVisual];
-  for (const category of criteria) for (const [index,[key]] of category.checks.entries()) {
-    patch.strategy.rubric[category.key][key] = {score:index,evidence:'Reviewer justification for '+key,
+  const categoryGrades=[[2,3,3,3],[3,3,3,4],[4,4,3,3],[1,2,3,4],[2,3,4,4]];
+  for (const [group,category] of criteria.entries()) for (const [index,[key]] of category.checks.entries()) {
+    patch.strategy.rubric[category.key][key] = {score:categoryGrades[group][index],evidence:'Reviewer justification for '+key,
       observation:'Additional context',evidence_ids:['reviewer-note','reviewer-visual'],
       quotes:category.key==='copy'?[{evidence_id:manual.id,text:manual.quotation}]:[]};
   }
@@ -2142,19 +2154,28 @@ test('website audit delivery, approval and screenshots remain private, immutable
   }
   if (browserPath) {
     const pendingId = '40000000-0000-4000-8000-000000000002';
-    const screenshot = await readFile(new URL('../src/audit-ready-findings.png',import.meta.url));
-    const capture = {...report.images.desktop,sha256:createHash('sha256').update(screenshot).digest('hex'),
-      width:screenshot.readUInt32BE(16),height:screenshot.readUInt32BE(20)};
+    const screenshot=desktopFixture ?? await readFile(new URL('../src/audit-ready-findings.png',import.meta.url));
+    const mobileScreenshot=mobileFixture ?? screenshot;
+    const capture = bytes=>({...report.images.desktop,sha256:createHash('sha256').update(bytes).digest('hex'),
+      width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)});
+    const desktopCapture=capture(screenshot);
     const pendingReport = structuredClone(report);
     pendingReport.audit_id = pendingId;
-    pendingReport.images = {desktop:capture,mobile:capture};
+    pendingReport.images = {desktop:desktopCapture,mobile:capture(mobileScreenshot)};
     pendingReport.evidence.push({...report.evidence[0],id:'mobile-capture',image_id:'mobile'});
     pendingReport.strategy.screenshot_reviews.mobile = {...report.strategy.screenshot_reviews.desktop,
       evidence_ids:['mobile-capture'],findings:[{...report.strategy.screenshot_reviews.desktop.findings[0],id:'mobile-logo',
         evidence_ids:['mobile-capture'],recommendation:'Validate the logo at small screen sizes.'}]};
     const encoded = screenshot.toString('base64');
+    const crawlyRows=Array.from({length:11},(_,index)=>({
+      source_domain:'verified-'+index+'.example',link_count:1,harmonic_rank:index+1,
+      quality_rating:index<3?'High':'Low',is_suspicious:false,is_toxic:false
+    }));
+    pendingReport.measured_evidence.offpage={...pendingReport.measured_evidence.offpage,
+      status:'available',http_status:200,total_links:11,referring_domains:11,authority_score:18,
+      spam_score:4,spam_risk:'Very Low',backlink_records:crawlyRows};
     const pending = await app.inject({method:'POST',url:ingest.replace(id,pendingId),
-      payload:{status:'draft',report:pendingReport,image_bytes:{desktop:encoded,mobile:encoded}},headers:{authorization:'Bearer ' + auditKey}});
+      payload:{status:'draft',report:pendingReport,image_bytes:{desktop:encoded,mobile:mobileScreenshot.toString('base64')}},headers:{authorization:'Bearer ' + auditKey}});
     assert.equal(pending.statusCode,201,pending.body);
     await app.listen({port:4186,host:'127.0.0.1'});
     const origin = 'http://127.0.0.1:4186';
@@ -2174,18 +2195,120 @@ test('website audit delivery, approval and screenshots remain private, immutable
     });
     await page.locator('.evidence-screen img').evaluate(image => image.decode());
     assert.equal(await page.locator('.evidence-screen .hotspot').count(),5);
-    await page.goto(origin + draft.replace('/api','').replace(id,pendingId));
+    const widths=[320,390,768,1024,1440,1920];
+    const customerFixture=origin+approved.replace('/api','');
+    const draftFixture=origin+draft.replace('/api','').replace(id,pendingId);
+    async function snapshot(target,width,file,scrollTarget) {
+      if (!screenshots) return;
+      await target.setViewportSize({width,height:width<760?844:1000});
+      if (scrollTarget) await target.locator(scrollTarget).evaluate(node=>node.scrollIntoView({block:'start'}));
+      await target.screenshot({path:screenshots+'/'+file});
+    }
+    async function inspectWidth(target,width,selector) {
+      await target.setViewportSize({width,height:width<760?844:1000});
+      const measurements=await target.evaluate(selector=>{
+        const root=document.documentElement;
+        const scores=[...document.querySelectorAll(selector)].filter(node=>node.checkVisibility());
+        const overflow=root.scrollWidth>root.clientWidth;
+        const culprits=overflow?[...document.querySelectorAll('body *')].filter(node=>node.checkVisibility() &&
+          node.getBoundingClientRect().right>root.clientWidth+1).slice(0,12).map(node=>[node.tagName,node.className?.baseVal??node.className]):[];
+        return {overflow,culprits,scores:scores.length,split:scores.some(node=>{
+          const range=document.createRange();
+          range.selectNodeContents(node);
+          return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size>1;
+        })};
+      },selector);
+      assert.equal(measurements.overflow,false,'horizontal overflow at '+width+' for '+selector+' '+JSON.stringify(measurements.culprits));
+      assert.ok(measurements.scores,'expected visible elements at '+width);
+      assert.equal(measurements.split,false,'score wrapped at '+width);
+    }
+    await page.goto(customerFixture+'#scoring');
+    await page.locator('.scene-scoring:visible .rubric-row').first().waitFor();
+    for (const width of widths) await inspectWidth(page,width,'.rubric-index .score-value, .rubric-category-score .score-value, .rubric-grade .grade');
+    assert.equal(await page.locator('.scene-scoring .rubric-row:visible').count(),20);
+    assert.equal(await page.locator('.scene-scoring .rubric-reason:visible').count(),20);
+    await page.getByRole('link',{name:/SEO fundamentals/}).click();
+    assert.equal(await page.evaluate(()=>document.activeElement.textContent),'SEO fundamentals');
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await snapshot(page,1440,'01-after-customer-scoring.png');
+    for (const [chapter,selector] of [['executive','.scene-executive .score-value'],['technical','.scene-technical .metric-value strong']]) {
+      await page.goto(customerFixture+'#'+chapter);
+      await page.locator(selector).first().waitFor();
+      for (const width of widths) await inspectWidth(page,width,selector);
+    }
+    await page.goto(draftFixture);
     await page.getByRole('heading',{name:'Audit unavailable'}).waitFor();
     await context.addCookies([{name:'quack_access',value:'staff',url:origin}]);
     await page.reload();
-    await page.getByText('Screenshot annotations',{exact:true}).click();
+    const editorNav=page.getByRole('navigation',{name:'Audit editor sections'});
+    await editorNav.getByRole('button',{name:'Scoring evidence',exact:true}).click();
+    for (const width of widths) await inspectWidth(page,width,'.rubric-editor .score-value');
+    for (const category of criteria) {
+      await page.getByRole('navigation',{name:'Scoring categories'}).getByRole('button',{name:new RegExp(category.name)}).click();
+      assert.equal(await page.locator('.editor-criterion:visible textarea[aria-invalid]').count(),4);
+    }
+    await page.getByRole('navigation',{name:'Scoring categories'}).getByRole('button',{name:/Conversion/}).click();
+    const firstCheck = page.locator('.editor-criterion').filter({has:page.getByRole('heading',{name:'Next-step clarity',exact:true})});
+    await firstCheck.getByRole('button',{name:/^0 ·/}).click();
+    await firstCheck.getByLabel('Justification').fill('A documented severe failure in this fixture.');
+    assert.match(await firstCheck.locator('.criterion-issue').innerText(),/Select an existing source/);
+    await page.getByRole('button',{name:'Save draft'}).click();
+    await page.getByText('Resolve the highlighted criterion before saving.').waitFor();
+    await firstCheck.getByRole('checkbox',{name:/Desktop first viewport/}).first().check();
+    const trust=page.locator('.editor-criterion').filter({has:page.getByRole('heading',{name:'Trust and proof',exact:true})});
+    await trust.getByRole('button',{name:/^3 ·/}).click();
+    await trust.getByRole('button',{name:'Choose or add evidence'}).click();
+    await trust.getByRole('button',{name:'Add manual evidence',exact:true}).click();
+    await trust.getByLabel('Evidence label').fill('Verified trust observation');
+    await trust.getByLabel('Observation',{exact:true}).fill('The reviewer confirmed the trust signals.');
+    await trust.getByRole('button',{name:'Attach evidence'}).click();
+    assert.match(await page.locator('.editor-save-bar').innerText(),/38\/100.*2\/20 assessed/s);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await snapshot(page,1440,'02-after-agency-scoring.png','.review-workspace:visible .workspace-title');
+
+    await editorNav.getByRole('button',{name:'Visual experience',exact:true}).click();
+    await page.setViewportSize({width:1440,height:1000});
     const addBox=page.getByRole('button',{name:'Add centred box'});
+    await page.locator('.editor-stage img').evaluate(image=>image.decode());
     for (let i=0;i<5;i++) await addBox.click();
+    const formPanel=page.locator('.annotation-detail');
+    await formPanel.getByLabel('Finding title').fill('Primary call-to-action clarity');
+    await formPanel.getByLabel('Observation',{exact:true}).fill('The primary action competes with the introductory content.');
+    await formPanel.getByLabel('Recommended next step',{exact:true}).fill('Give the primary action a dedicated position in the opening view.');
+    assert.equal(await page.locator('.findings-list button[aria-pressed=true]').getByText('Primary call-to-action clarity',{exact:true}).count(),1);
+    assert.equal(await page.locator('.editor-box[data-related=true]').count(),5);
+    await page.getByRole('button',{name:'Add finding',exact:true}).click();
+    await formPanel.getByLabel('Finding title').fill('Service scope');
+    await formPanel.getByLabel('Observation',{exact:true}).fill('The list of services is below the first viewport.');
+    await formPanel.getByLabel('Significance',{exact:true}).fill('New visitors may miss a service they need.');
+    await formPanel.getByLabel('Recommended next step',{exact:true}).fill('Add a brief service list before the next section.');
+    await page.locator('.editor-box').last().click();
+    assert.equal(await formPanel.getByLabel('Finding title').inputValue(),'Primary call-to-action clarity');
+    assert.equal(await page.locator('.editor-box[data-related=true]').count(),5);
     await page.getByRole('button',{name:'Undo',exact:true}).click();
     await page.getByRole('button',{name:'Redo',exact:true}).click();
-    await page.getByLabel('Annotation label').fill('Reviewed area');
-    await page.getByLabel('Annotation label').press('Tab');
+    await formPanel.getByLabel('Move rectangle to finding').selectOption({label:'Service scope'});
+    assert.equal(await formPanel.getByLabel('Finding title').inputValue(),'Service scope');
+    assert.equal(await page.locator('.editor-box[data-related=true]').count(),1);
+    await page.getByRole('button',{name:'Undo',exact:true}).click();
+    assert.equal(await formPanel.getByLabel('Finding title').inputValue(),'Primary call-to-action clarity');
+    await formPanel.getByRole('button',{name:'Delete finding',exact:true}).click();
+    const deleteFinding=page.getByRole('dialog',{name:'Delete finding'});
+    assert.match(await deleteFinding.innerText(),/5 linked rectangles/);
+    await deleteFinding.getByRole('button',{name:'Keep finding'}).click();
+    await page.getByLabel('Rectangle label').fill('Reviewed area');
+    await page.getByLabel('Rectangle label').press('Tab');
+    if (screenshots) {
+      await formPanel.getByRole('button',{name:'Rectangle 1',exact:true}).click();
+      await page.getByText('Precise coordinates',{exact:true}).click();
+      for (const [edge,fraction] of [['Left',.1],['Right',.91],['Top',.1],['Bottom',.29]]) {
+        await page.getByLabel(edge+' (px)').fill(String(Math.round((['Left','Right'].includes(edge)?desktopCapture.width:desktopCapture.height)*fraction)));
+      }
+      await page.getByRole('button',{name:'Apply coordinates'}).click();
+    }
+    await snapshot(page,1440,'03-after-agency-visual-desktop.png','.annotation-tabs');
     await page.getByRole('button',{name:'Mobile',exact:true}).click();
+    assert.equal(await formPanel.getByLabel('Finding title').inputValue(),'Identity');
     for (let i=0;i<5;i++) await addBox.click();
     const lastBox = page.locator('.editor-box[data-command=box]');
     await lastBox.press('ArrowLeft');
@@ -2194,38 +2317,84 @@ test('website audit delivery, approval and screenshots remain private, immutable
     await page.getByRole('button',{name:'Zoom in',exact:true}).click();
     assert.equal(await page.locator('.editor-box').count(),5);
     await page.getByRole('button',{name:'Fit',exact:true}).click();
-    await page.getByRole('button',{name:'Draw new box',exact:true}).click();
-    const stage = page.locator('.editor-stage');
+    await page.getByRole('button',{name:'Draw rectangle',exact:true}).click();
+    const stage=page.locator('.editor-stage');
     await stage.scrollIntoViewIfNeeded();
-    const bounds = await stage.boundingBox();
+    const bounds=await stage.boundingBox();
     await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.18);
     await page.mouse.down();
     await page.mouse.move(bounds.x+bounds.width*.45,bounds.y+bounds.height*.39,{steps:5});
     await page.mouse.up();
     assert.equal(await page.locator('.editor-box').count(),6);
-    const right = page.getByLabel('Right (px)');
-    const beforeResize = Number(await right.inputValue());
+    await page.getByText('Precise coordinates',{exact:true}).click();
+    const right=page.getByLabel('Right (px)');
+    const beforeResize=Number(await right.inputValue());
     await right.fill(String(beforeResize+10));
     await page.getByRole('button',{name:'Apply coordinates'}).click();
     assert.equal(Number(await right.inputValue()),beforeResize+10);
     await page.getByRole('button',{name:'Remove box'}).click();
-    await page.getByText('V4 scores and justification',{exact:true}).click();
-    await page.getByText(/^Conversion & lead generation/).click();
-    const firstCheck = page.getByRole('group',{name:'Next-step clarity'});
-    await firstCheck.getByLabel('Score').selectOption('0');
-    await firstCheck.getByLabel('Justification').fill('A documented severe failure in this fixture.');
-    await firstCheck.getByText('Choose evidence',{exact:true}).click();
-    await firstCheck.getByRole('checkbox',{name:/Desktop first viewport.*capture/}).first().check();
+    for (const width of widths) await inspectWidth(page,width,'.editor-stage img');
+    await page.locator('.annotation-tabs').scrollIntoViewIfNeeded();
+    await snapshot(page,390,'04-after-agency-visual-mobile.png','.review-workspace:visible .workspace-title');
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>{
+      const button=document.querySelector('.review-section-nav [aria-current=page]');
+      const nav=button.parentElement.getBoundingClientRect();
+      const bounds=button.getBoundingClientRect();
+      return bounds.left>=nav.left-1 && bounds.right<=nav.right+1;
+    });
+
+    await editorNav.getByRole('button',{name:'Technical health',exact:true}).click();
+    await page.getByText('Correct measured data',{exact:true}).click();
+    await page.getByText('Backlink index',{exact:true}).click();
+    await page.getByText('Import historical referring domains',{exact:true}).click();
+    await page.getByLabel('Crawly JSON export').setInputFiles({name:'crawly.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({backlinks:{rows:[{source_domain:'historic.example',link_count:1,
+        harmonic_rank:2,domain_rating:'High',is_suspicious:false,is_toxic:false}]}}))});
+    await page.getByRole('button',{name:'Use these referring domains'}).click();
+    const backlinks=page.locator('details').filter({has:page.locator('summary').getByText('Backlink index',{exact:true})}).last();
+    await backlinks.getByLabel('Why this is being corrected').fill('Verified historical Crawly export');
+    await backlinks.getByLabel('Verification source URL').fill(url);
+
     await page.getByRole('button',{name:'Save draft'}).click();
     await page.getByText(/Changes saved/).waitFor();
     await page.reload();
-    await page.getByText('Screenshot annotations',{exact:true}).click();
-    await page.locator('[data-command=box-picker]').waitFor();
-    assert.equal(await page.locator('[data-command=box-picker]').locator('option').count(),6);
+    await editorNav.getByRole('button',{name:'Visual experience',exact:true}).click();
+    await page.locator('.editor-box').first().waitFor();
+    assert.equal(await page.locator('.editor-box').count(),5);
+    assert.equal(await formPanel.getByLabel('Finding title').inputValue(),'Primary call-to-action clarity');
     await page.getByRole('button',{name:'Mobile',exact:true}).click();
-    await page.locator('[data-command=box-picker]').waitFor();
-    assert.equal(await page.locator('[data-command=box-picker]').locator('option').count(),6);
-    for (const input of await page.locator('.review-main > section.ruled input[type=checkbox]').all()) await input.check();
+    assert.equal(await page.locator('.editor-box').count(),5);
+    const savedDraft=(await call('GET',draft.replace(id,pendingId),'staff')).json();
+    assert.equal(savedDraft.report.strategy.rubric.conversion.next_step.score,0);
+    const savedAnnotation=savedDraft.report.strategy.reviewed_annotations.find(box=>box.label==='Reviewed area');
+    assert.equal(savedAnnotation.finding_id,'logo');
+    assert.equal(savedDraft.measuredEvidence.offpage.backlink_records[0].source_domain,'historic.example');
+    assert.equal(savedDraft.measuredEvidence.offpage.total_links,11);
+    const embedded=await context.newPage({viewport:{width:1024,height:900}});
+    await embedded.goto(origin+'/#audit-desk/'+ids.a+'/'+pendingId);
+    await embedded.getByRole('navigation',{name:'Audit editor sections'}).getByRole('button',{name:'Scoring evidence',exact:true}).click();
+    assert.equal(await embedded.locator('.editor-criterion:visible').count(),4);
+    await embedded.setViewportSize({width:390,height:844});
+    await embedded.getByRole('navigation',{name:'Audit editor sections'}).getByRole('button',{name:'Visual experience',exact:true}).click();
+    assert.equal(await embedded.getByLabel('Finding title').inputValue(),'Primary call-to-action clarity');
+    await embedded.close();
+    const preview=await context.newPage();
+    await preview.goto(draftFixture+'/preview#evidence');
+    await preview.getByRole('button',{name:/^1 Primary call-to-action clarity/}).waitFor();
+    await preview.locator('.evidence-screen .hotspot').last().click();
+    assert.equal(await preview.locator('.finding.selected .finding-button').innerText(),'1\nPrimary call-to-action clarity');
+    assert.equal(await preview.locator('.evidence-screen .hotspot[aria-pressed=true]').count(),5);
+    for (const width of widths) await inspectWidth(preview,width,'.evidence-screen img');
+    await preview.evaluate(()=>window.scrollTo(0,0));
+    await snapshot(preview,1440,'05-after-customer-visual.png');
+    await preview.emulateMedia({media:'print'});
+    assert.equal(await preview.locator('.print-capture .hotspot:visible').count(),10);
+    assert.match(await preview.locator('.print-captures').innerText(),/Primary call-to-action clarity/);
+    assert.ok((await preview.pdf({format:'A4',printBackground:true})).subarray(0,5).equals(Buffer.from('%PDF-')));
+    await preview.close();
+    await page.getByRole('button',{name:'Publication checks'}).click();
+    for (const input of await page.locator('.publication-checks input[type=checkbox]').all()) await input.check();
     await page.getByRole('button',{name:'Approve report'}).click();
     await page.getByRole('button',{name:'Confirm approval'}).click();
     await page.getByRole('heading',{name:'Report approved'}).waitFor();

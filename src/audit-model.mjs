@@ -7,6 +7,11 @@ export const criteria = [
   { key: 'seo', name: 'SEO fundamentals', weight: 15, checks: [['title', 'Page title'], ['description', 'Meta description'], ['headings', 'Heading structure'], ['links', 'Crawlable links']] }
 ];
 
+export const auditChapters = [
+  ['introduction','Introduction'], ['executive','Executive view'], ['scoring','Scoring evidence'],
+  ['evidence','Visual experience'], ['strategy','Brand & messaging'], ['technical','Technical health'], ['roadmap','Your next steps']
+];
+
 export const viewNames = { desktop: 'Desktop', mobile: 'Mobile', service: 'Services', contact: 'Contact' };
 export const validScore = value => Number.isInteger(value) && value >= 0 && value <= 4;
 export function percent(value) {
@@ -83,3 +88,49 @@ export function referringDomains(offpage) {
 }
 
 export const gradeLabels = ['Severe failure', 'Major weakness', 'Partial execution', 'Strong execution', 'Exceptional execution'];
+
+
+export const scoreLabel = (score, scale = 100) => score == null ? 'N/A' : score + '/' + scale;
+
+export function gradeTone(score) {
+  return !validScore(score) ? 'neutral' : score >= 3 ? 'good' : score === 2 ? 'opportunity' : 'priority';
+}
+
+const evidenceClasses = {conversion:'VT', copy:'VT', design:'V', ux:'VTM', seo:'TM'};
+const manualClass = {visual:'V',copy:'T',measurement:'M',observation:'V'};
+const classNames = {V:'visual evidence',T:'website copy',M:'a measured result'};
+
+export function comparableAuditUrl(value) {
+  const parsed = new URL(value);
+  return parsed.hostname.replace(/^www\./,'') + parsed.pathname.replace(/\/+$/,'');
+}
+
+export function evidenceText(source) {
+  return source?.kind === 'T' ? (source.extracted_text ?? []) : source?.kind === 'V' ? (source.visible_text ?? []) :
+    source?.kind === 'manual' && source.quotation ? [source.quotation] : [];
+}
+
+export function criterionEvidenceIssue(category, key, grade, refs, images) {
+  if (!validScore(grade.score)) return '';
+  if (!refs.length) return 'Select an existing source or add a manual observation to support this assessed criterion.';
+  const required = evidenceClasses[category];
+  if (!refs.some(source => required.includes(source.kind === 'manual' ? manualClass[source.evidence_type] : source.kind))) {
+    return 'Use ' + [...required].map(type => classNames[type]).join(' or ') + ' to support this criterion.';
+  }
+  if (key === 'mobile' && !refs.some(source => source.kind === 'V' && source.image_id === 'mobile' ||
+      source.kind === 'manual' && source.evidence_type === 'visual' && (source.image_id === 'mobile' || source.url && source.observation))) {
+    return 'Select the mobile capture or add a manually sourced visual observation about the mobile layout.';
+  }
+  if (key === 'consistency') {
+    const urls = refs.flatMap(source => source.kind === 'V' ? [images[source.image_id]?.final_url] :
+      source.kind === 'manual' && source.evidence_type === 'visual' ? [source.url,source.secondary_url] : []);
+    const pages = new Set(urls.flatMap(url => {
+      try { return url ? [comparableAuditUrl(url)] : []; } catch { return []; }
+    }));
+    if (pages.size < 2) return 'Link visual evidence from two distinct pages to assess cross-page consistency.';
+  }
+  if (['proposition','differentiation','benefits','voice'].includes(key) && !grade.quotes?.length) {
+    return 'Add an exact quotation from a linked source to support this copywriting score.';
+  }
+  return '';
+}

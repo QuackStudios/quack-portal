@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { criteria, referringDomains, validRectangle, viewNames } from '../src/audit-model.mjs';
+import { comparableAuditUrl, criteria, criterionEvidenceIssue, evidenceText, referringDomains, validRectangle, viewNames } from '../src/audit-model.mjs';
 import { HttpError, text, uuid } from './core.js';
 
 const brief = text(1000);
@@ -111,13 +111,18 @@ const manualInput = z.strictObject({
 }).refine(source => !source.quotation || source.url, 'Exact quotations require a source URL.');
 const provenance = z.strictObject({reviewer:uuid, recorded_at:timestamp});
 const storedManualEvidence = z.strictObject({...manualInput.shape,...provenance.shape}).refine(source => !source.quotation || source.url);
+const optionalProse = z.union([prose,z.literal('')]).default('');
+const manualFinding = finding.extend({
+  rationale:optionalProse, validation:optionalProse, limitation:optionalProse,
+  effort:z.union([brief,z.literal('')]).default('')
+});
 const manualStrategy = strategy.extend({
   rubric:z.strictObject(Object.fromEntries(criteria.map(category => [category.key,
     z.strictObject(Object.fromEntries(category.checks.map(([key]) => [key, grades.extend({observation:prose.optional()})])))]))),
   overall_assessment:prose.optional(), show_lcp_advice:z.boolean().optional(),
   commentary:z.strictObject({branding:prose.optional(),messaging:prose.optional(),conversion:prose.optional(),
     seo:prose.optional(),backlinks:prose.optional(),performance:prose.optional()}).optional(),
-  screenshot_reviews:z.partialRecord(view,screenshotReview.extend({findings:z.array(finding).max(80)})),
+  screenshot_reviews:z.partialRecord(view,screenshotReview.extend({findings:z.array(manualFinding).max(80)})),
   reviewed_annotations:z.array(reviewBox).max(240),
   roadmap:z.array(strategy.shape.roadmap.element).max(100)
 });
@@ -180,16 +185,10 @@ export const delivery = z.discriminatedUnion('status', [
     z.string().min(60).max(2_933_336).regex(/^[A-Za-z0-9+/]+={0,2}$/))})
 ]);
 
-const needed: Record<string, string> = {conversion:'VT', copy:'VT', design:'V', ux:'VTM', seo:'TM'};
-
 function reject(message: string): never {
   throw new HttpError(422, 'audit_evidence_invalid', message);
 }
 
-function comparableUrl(value: string) {
-  const parsed = new URL(value);
-  return parsed.hostname.replace(/^www\./,'') + parsed.pathname.replace(/\/+$/,'');
-}
 function normalise(text: string) { return text.toLowerCase().trim().replace(/\s+/g,' '); }
 
 export function validateReport(report: Report, manual = false) {
@@ -211,9 +210,7 @@ export function validateReport(report: Report, manual = false) {
     return ids.map(id => known.get(id) ?? reject(description + ' references unknown evidence ' + id + '.'));
   }
   function quote(id: string, text: string, label: string) {
-    const item = known.get(id);
-    const source = item?.kind === 'T' ? item.extracted_text : item?.kind === 'V' ? item.visible_text : item?.kind === 'manual' && item.quotation ? [item.quotation] : [];
-    if (!source.some(line => line.includes(text))) reject(label + ' contains a quote that does not match its source.');
+    if (!evidenceText(known.get(id)).some((line:string) => line.includes(text))) reject(label + ' contains a quote that does not match its source.');
   }
   const quotes = (record: {quotes: {evidence_id:string,text:string}[], evidence_ids:string[]}, label: string) => {
     for (const item of record.quotes) {
@@ -226,15 +223,8 @@ export function validateReport(report: Report, manual = false) {
     const grade = catalogue[category.key][key];
     const refs = sources(grade.evidence_ids, label);
     quotes(grade,label);
-    if (grade.score === null) continue;
-    const manualSources = refs.filter(source => source.kind==='manual');
-    const manualClass = {visual:'V',copy:'T',measurement:'M',observation:'V'};
-    if (!refs.some(source => needed[category.key].includes(source.kind==='manual' ? manualClass[source.evidence_type] : source.kind))) reject(label + ' needs evidence of the appropriate class.');
-    if (key === 'mobile' && !refs.some(source => source.kind === 'V' && source.image_id === 'mobile') && !manualSources.some(source => source.evidence_type==='visual' && source.image_id==='mobile' || source.evidence_type==='visual' && source.url && source.observation)) reject(label + ' needs the mobile capture.');
-    if (key === 'consistency' && new Set(refs.flatMap(source => source.kind === 'V'
-      ? [comparableUrl(report.images[source.image_id]!.final_url)] : source.kind==='manual' && source.evidence_type==='visual'
-        ? [source.url,source.secondary_url].filter((url):url is string=>!!url).map(comparableUrl) : [])).size < 2) reject(label + ' needs two distinct captured pages.');
-    if (['proposition','differentiation','benefits','voice'].includes(key) && !grade.quotes.length) reject(label + ' needs exact source wording.');
+    const issue = criterionEvidenceIssue(category.key,key,grade,refs,report.images);
+    if (issue) reject(label + '. ' + issue);
   }
   const allIds = new Set<string>(['mobile-lcp-investigation']);
   const duplicateActions = new Set<string>();
@@ -246,15 +236,15 @@ export function validateReport(report: Report, manual = false) {
     duplicateActions.add(comparison);
   }
   const targets = new Map<string, {image:ImageView,target:string}>();
-  const pageUrls = new Set([comparableUrl(report.website_url)]);
+  const pageUrls = new Set([comparableAuditUrl(report.website_url)]);
   for (const [key, image] of captures) {
-    if (['desktop','mobile'].includes(key)) pageUrls.add(comparableUrl(image.final_url));
+    if (['desktop','mobile'].includes(key)) pageUrls.add(comparableAuditUrl(image.final_url));
   }
   for (const [key, image] of captures) {
     const review = report.strategy.screenshot_reviews[key] ?? reject('Each capture requires a written review.');
     if (review.url !== image.final_url) reject('Screenshot review URL does not match the capture.');
     if (key === 'service' || key === 'contact') {
-      const route = comparableUrl(image.final_url);
+      const route = comparableAuditUrl(image.final_url);
       if (!report.scope[key + '_distinct' as 'service_distinct' | 'contact_distinct'] || pageUrls.has(route)) reject('Secondary captures must be distinct pages.');
       pageUrls.add(route);
     }

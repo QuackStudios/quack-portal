@@ -1,12 +1,8 @@
 import { authorityBand, indexScore, labMetrics, labValue, lighthouseCategories, lighthouseScore, spamBand } from './audit-metrics.mjs';
 import { proDialog } from './audit-pro.mjs';
-import { band, captureKeys, gradeLabels, imageSource, referringDomains, roadmap, scoreReport, validRectangle, viewNames } from './audit-model.mjs';
+import { auditChapters as chapters, band, captureKeys, gradeLabels, gradeTone, scoreLabel, imageSource, referringDomains, roadmap, scoreReport, validRectangle, viewNames } from './audit-model.mjs';
 import { add, button, el, frame, h, link, meta, p, place, title } from './audit-dom.mjs';
 
-const chapters = [
-  ['introduction', 'Introduction'], ['executive', 'Executive view'], ['scoring', 'Scoring evidence'],
-  ['evidence', 'Visual experience'], ['strategy', 'Brand & messaging'], ['technical', 'Technical health'], ['roadmap', 'Your next steps']
-];
 const number = value => String(value).padStart(2, '0');
 const format = value => value ?? 'N/A';
 const heading = (text, description) => add(el('header', 'chapter-head'), title(text), p(description));
@@ -72,157 +68,189 @@ function executive(report, scores) {
 }
 
 function scoring(report, scores) {
-  const list = el('div', 'criteria');
-  const openAll = button('Expand all criteria', 'quiet', () => {
-    const open = sections.some(section => !section.open);
-    sections.forEach(section => section.open = open);
-    updateButton();
-  });
-  const sections = scores.categories.filter(category => category.checks).map(category => {
-    const section = add(el('details'), add(el('summary'), el('span', '', category.name),
-      meta(category.weight + '% weight · ' + category.count + '/4 assessed'), el('strong', 'score-value ' + band(category.score)[1],category.score === null ? 'N/A' : category.score + '/100')));
-    for (const [key, label] of category.checks) {
+  const groups = scores.categories.filter(category => category.checks);
+  const names = new Map((report.evidence ?? []).map(source => [source.id,source.label]));
+  const overview = el('nav','rubric-index');
+  overview.setAttribute('aria-label','Assessment categories');
+  const sections = groups.map(category => {
+    const [status,tone] = band(category.score);
+    const section = el('section','rubric-section');
+    section.id = 'scoring-' + category.key;
+    const categoryTitle = el('h2','',category.name);
+    categoryTitle.tabIndex = -1;
+    const jump = link(category.name,'#'+section.id,'rubric-index-link');
+    jump.append(el('strong','score-value '+tone,scoreLabel(category.score)),
+      meta(category.weight+'% weight · '+category.count+'/4 assessed'));
+    jump.addEventListener('click',event => {
+      event.preventDefault();
+      categoryTitle.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+    });
+    overview.append(jump);
+    section.append(add(el('header','rubric-section-head'),categoryTitle,
+      add(el('div','rubric-category-score'),el('strong','score-value '+tone,scoreLabel(category.score)),meta(status))));
+    for (const [key,label] of category.checks) {
       const item = report.strategy.rubric[category.key][key];
-      section.append(add(el('div', 'criterion'), add(el('div'), h(label), p(item.evidence),
-        ...(item.observation ? [p(item.observation)] : []),
-        ...(item.quotes ?? []).map(quote => el('blockquote','',quote.text)),
-        ...(item.evidence_ids?.length ? [meta('Evidence · ' + item.evidence_ids.join(', '))] : [])),
-        el('strong', 'grade ' + (item.score === null ? 'neutral' : item.score >= 3 ? 'good' : item.score === 2 ? 'opportunity' : 'priority'),
-          item.score === null ? 'N/A' : item.score + '/4 · ' + gradeLabels[item.score])));
+      const grade = add(el('div','rubric-grade'),el('strong','grade '+gradeTone(item.score),scoreLabel(item.score,4)),
+        meta(gradeLabels[item.score] ?? 'Unassessed'));
+      const row = add(el('article','rubric-row'),h(label),grade,add(el('div','rubric-reason'),p(item.evidence)));
+      const references = (item.evidence_ids ?? []).map(id=>names.get(id)).filter(Boolean);
+      if (item.observation || item.quotes?.length || references.length) {
+        row.append(add(el('details','rubric-support'),el('summary','','Supporting evidence'),
+          ...(item.observation ? [p(item.observation)] : []),
+          ...(item.quotes ?? []).map(quote=>add(el('blockquote'),p(quote.text),
+            ...(names.has(quote.evidence_id) ? [el('cite','meta',names.get(quote.evidence_id))] : []))),
+          ...(references.length ? [add(el('ul','rubric-sources'),...references.map(name=>el('li','',name)))] : [])));
+      }
+      section.append(row);
     }
-    section.addEventListener('toggle', () => updateButton());
     return section;
   });
-  function updateButton() {
-    openAll.textContent = sections.every(section => section.open) ? 'Collapse all criteria' : 'Expand all criteria';
-  }
-  list.append(...sections);
-  return add(el('div'), heading('Every score has a reason.', 'Explore the evidence for each of the 20 V4 assessment criteria.'),
-    buttons(openAll), list, add(el('aside', 'note'), h('How the score is calculated'),
-      p('Ratings run from 0 (demonstrated severe failure) to 4 (affirmative evidence of exceptional execution). A category needs two assessed checks. Its score is the mean multiplied by 25 and rounded half up. Mobile Lighthouse supplies the 10% performance category. The overall score uses the assessed category weights and rounds half up. Unassessed checks and categories are excluded.')));
+  const methodology = add(el('aside','rubric-method'),h('How to read the scores'),
+    p('Each criterion is graded from 0 to 4. Category scores are out of 100 and contribute different weights to the overall score. Criteria without enough evidence are marked N/A and left out.'),
+    add(el('details','rubric-support'),el('summary','','Detailed scoring methodology'),
+      p('V4 uses at least two assessed criteria per editorial category. The category score is the mean grade multiplied by 25, rounded half up. Mobile Lighthouse supplies the 10% performance category. The overall score is the weighted mean across the assessed categories, rounded half up. A score is provisional when any criterion or category weight is unassessed.')));
+  return add(el('div','scoring-chapter'),heading('Every score has a reason.','Review the five assessment categories and the evidence behind each result.'),
+    overview,...sections,methodology);
 }
 
 function visual(report, keyFromUrl, updateView) {
   const keys = captureKeys(report);
-  const area = add(el('div'), heading('Through a customer’s eyes.', 'Inspect the original captures and read what each view reveals about the experience.'));
+  const area = add(el('div'), heading('Through a customer’s eyes.', 'Match each numbered finding to the relevant areas of the original capture.'));
   if (!keys.length) return add(area, add(el('aside', 'note'), p('No screenshot captures are available for this report.'), ...report.strategy.limitations.map(p)));
   let selected = keys.includes(keyFromUrl) ? keyFromUrl : keys[0];
   let showBoxes = true;
   let active = -1;
-  const tabs = el('nav', 'tabs');
-  tabs.setAttribute('aria-label', 'Captured views');
-  const contents = el('div', 'evidence-content');
-  const dialog = el('dialog', 'zoom-dialog');
-  dialog.setAttribute('aria-label', 'Expanded screenshot');
-  const close = button('Close enlarged view', 'quiet', () => dialog.close());
+  const tabs = el('nav','tabs');
+  tabs.setAttribute('aria-label','Captured views');
+  const contents = el('div','evidence-content');
+  const dialog = el('dialog','zoom-dialog');
+  dialog.setAttribute('aria-label','Expanded screenshot');
   const zoomBody = el('div');
-  dialog.append(buttons(close), zoomBody);
-  area.append(tabs, contents, dialog);
+  dialog.append(buttons(button('Close enlarged view','quiet',()=>dialog.close())),zoomBody);
+  area.append(tabs,contents,dialog);
   for (const key of keys) {
-    const tab = button(viewNames[key], 'quiet', () => {
-      selected = key;
-      active = -1;
+    const tab = button(viewNames[key],'quiet',()=>{
+      selected=key;
+      active=-1;
       updateView(key);
       refresh();
     });
-    tab.dataset.view = key;
+    tab.dataset.view=key;
     tabs.append(tab);
   }
+  function captureEvidence(key) {
+    const review=report.strategy.screenshot_reviews[key];
+    const annotations=(report.strategy.reviewed_annotations ?? []).filter(item=>item.image_id===key && validRectangle(item) &&
+      (report.fixture ? ['manual_demo','verified'].includes(item.verification) :
+        item.verification==='verified' && item.image_hash===report.images[key].sha256));
+    const findings=review.findings ?? annotations;
+    const indexFor=box=>findings.findIndex(finding=>finding.id ? finding.id===box.finding_id : finding===box || report.fixture && finding.label===box.label);
+    return {review,annotations,findings,indexFor};
+  }
   function refresh() {
-    for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.view === selected));
-    const review = report.strategy.screenshot_reviews[selected];
-    const annotations = (report.strategy.reviewed_annotations ?? []).filter(item => item.image_id === selected && validRectangle(item)
-      && (report.fixture ? ['manual_demo', 'verified'].includes(item.verification)
-        : item.verification === 'verified' && item.image_hash === report.images[selected].sha256));
-    const findings = review.findings ?? annotations.map((box, index) => ({ ...box, id: 'demo-' + index }));
-    const boxIndexes = finding => annotations.flatMap((box,index) => box.finding_id === finding.id || (report.fixture && box.label === finding.label) ? [index] : []);
-    const overlays = [];
-    const entries = [];
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.view===selected));
+    const {review,annotations,findings,indexFor}=captureEvidence(selected);
+    let overlays=[];
+    const entries=[];
+    const titles=[];
+    const tools=buttons();
     function choose(index) {
-      active = index;
-      for (const [i, overlay] of overlays) overlay.setAttribute('aria-pressed', String(i === index));
-      entries.forEach(entry => entry.classList.toggle('selected', entries[index] === entry));
+      active=index;
+      for (const [i,overlay] of overlays) overlay.setAttribute('aria-pressed',String(index===i));
+      entries.forEach((entry,i)=>entry.classList.toggle('selected',i===index));
+      titles.forEach((title,i)=>title.setAttribute('aria-pressed',String(i===index)));
     }
-    function stage(isZoom = false) {
-      const image = add(el('div', 'image-stage' + (selected === 'mobile' ? ' portrait' : '')), screenshot(report, selected));
-      annotations.forEach((box, i) => {
-        const control = place(button('', 'hotspot', () => {
-          choose(i);
-          if (!isZoom) entries[i]?.scrollIntoView({ block: 'nearest' });
-        }), box);
-        control.dataset.number = String(i + 1);
-        control.setAttribute('aria-label', 'Callout ' + (i + 1) + ' · ' + (box.label ?? findings.find(f => f.id === box.finding_id)?.label ?? 'Evidence'));
-        control.hidden = !showBoxes;
-        overlays.push([i, control]);
+    function stage(zoom=false) {
+      const image=add(el('div','image-stage'+(selected==='mobile'?' portrait':'')),screenshot(report,selected));
+      annotations.forEach(box=>{
+        const index=indexFor(box);
+        if (index<0) return;
+        const control=place(button('','hotspot',()=>{
+          choose(index);
+          if (zoom) dialog.close();
+          titles[index].focus();
+          entries[index].scrollIntoView({block:'nearest'});
+        }),box);
+        control.dataset.number=String(index+1);
+        control.title=box.label || findings[index].label;
+        control.setAttribute('aria-label','Finding '+(index+1)+' · '+control.title);
+        control.hidden=!showBoxes;
+        control.dataset.zoom=String(zoom);
+        overlays.push([index,control]);
         image.append(control);
       });
-      choose(active);
       return image;
     }
-    const tools = buttons();
-    if (annotations.length) {
-      const toggle = button(showBoxes ? 'Hide boxes' : 'Show boxes', 'quiet', () => {
-        showBoxes = !showBoxes;
-        toggle.textContent = showBoxes ? 'Hide boxes' : 'Show boxes';
-        overlays.forEach(([, control]) => control.hidden = !showBoxes);
-      });
-      tools.append(toggle);
+    const toggle=button(showBoxes?'Hide annotations':'Show annotations','quiet',()=>{
+      showBoxes=!showBoxes;
+      updateVisibility();
+    });
+    function updateVisibility() {
+      toggle.textContent=showBoxes?'Hide annotations':'Show annotations';
+      toggle.setAttribute('aria-pressed',String(showBoxes));
+      overlays.forEach(([,control])=>control.hidden=!showBoxes);
     }
-    tools.append(button('Enlarge capture', 'quiet', () => {
-      overlays.splice(annotations.length);
+    if (annotations.length) tools.append(toggle);
+    tools.append(button('Enlarge capture','quiet',()=>{
+      overlays=overlays.filter(([,control])=>control.dataset.zoom==='false');
       zoomBody.replaceChildren(stage(true));
+      choose(active);
       dialog.showModal();
     }));
-    const screen = add(el('figure', 'evidence-screen'), add(el('div', 'screen-top'), el('strong', '', viewNames[selected] + ' capture'), tools),
-      stage(), add(el('figcaption'), meta(review.url)));
-    const writing = add(el('div', 'evidence-writing'), detail('What we observed', review.observation),
-      detail('Why it matters', review.significance), detail('Recommended next step', review.action));
-    for (const finding of findings) {
-      const indexes = boxIndexes(finding);
-      const [index = -1] = indexes;
-      const entry = add(el('article', 'finding'), index >= 0
-        ? button(indexes.map(i => i+1).join(', ') + ' · ' + finding.label, 'finding-button', () => {
-          showBoxes = true;
-          overlays.forEach(([, control]) => control.hidden = false);
-          const toggle = tools.querySelector('button');
-          toggle.textContent = 'Hide boxes';
-          choose(index);
-          overlays.find(([i]) => i === index)?.[1].scrollIntoView({ block: 'nearest' });
-        }) : h(finding.label), p(finding.observation), ...(finding.significance ? [p(finding.significance)] : []),
-        p(finding.recommendation), ...(finding.rationale ? [meta(finding.rationale)] : []),
-        ...(finding.validation ? [detail('How to validate', finding.validation)] : []),
-        ...(finding.limitation ? [meta(finding.limitation)] : []));
-      indexes.forEach(i => { entries[i] = entry; });
+    const screen=add(el('figure','evidence-screen'),add(el('div','screen-top'),el('strong','',viewNames[selected]+' capture'),tools),
+      stage(),add(el('figcaption'),meta(review.url)));
+    const writing=add(el('div','evidence-writing'),h('Findings'));
+    for (const [index,finding] of findings.entries()) {
+      const name=button('','finding-button',()=>{
+        showBoxes=true;
+        updateVisibility();
+        choose(index);
+        overlays.find(([i,control])=>i===index && control.dataset.zoom==='false')?.[1].scrollIntoView({block:'nearest'});
+      });
+      const linked=annotations.filter(box=>indexFor(box)===index).length;
+      name.append(el('span','finding-number',index+1),el('span','',finding.label));
+      const header=add(el('h4'),name);
+      if (!linked) name.disabled=true;
+      const supplementary=[...(finding.rationale?[detail('Rationale',finding.rationale)]:[]),
+        ...(finding.validation?[detail('How to validate',finding.validation)]:[]),
+        ...(finding.limitation?[detail('Limitation',finding.limitation)]:[])];
+      const entry=add(el('article','finding'),header,p(finding.observation),
+        ...(finding.significance?[p(finding.significance)]:[]),detail('Recommended next step',finding.recommendation),
+        ...(supplementary.length?[add(el('details','rubric-support'),el('summary','','Additional context'),...supplementary)]:[]));
+      titles.push(name);
+      entries.push(entry);
       writing.append(entry);
     }
-    contents.replaceChildren(add(el('div', 'evidence-grid'), screen, writing));
+    if (!findings.length) writing.append(p('No individual findings were recorded for this capture.'));
+    const overview=add(el('section','capture-overview'),h('Capture summary'),detail('What we observed',review.observation),
+      detail('Why it matters',review.significance),detail('Recommended next step',review.action));
+    contents.replaceChildren(add(el('div','evidence-grid'),screen,writing),overview);
+    updateVisibility();
     choose(active);
   }
   refresh();
-  const print = el('div', 'print-captures');
+  const print=el('div','print-captures');
   for (const key of keys) {
-    const review = report.strategy.screenshot_reviews[key];
-    const printStage = add(el('div', 'image-stage print-stage'), screenshot(report, key));
-    const boxes = (report.strategy.reviewed_annotations ?? []).filter(item => item.image_id === key && validRectangle(item)
-      && (report.fixture ? ['manual_demo', 'verified'].includes(item.verification)
-        : item.verification === 'verified' && item.image_hash === report.images[key].sha256));
-    boxes.forEach((box, index) => {
-      const mark = place(el('span', 'hotspot'), box);
-      mark.dataset.number = index + 1;
-      mark.setAttribute('aria-hidden', 'true');
+    const {review,annotations,findings,indexFor}=captureEvidence(key);
+    const printStage=add(el('div','image-stage print-stage'),screenshot(report,key));
+    for (const box of annotations) {
+      const index=indexFor(box);
+      if (index<0) continue;
+      const mark=place(el('span','hotspot'),box);
+      mark.dataset.number=index+1;
+      mark.setAttribute('aria-hidden','true');
       printStage.append(mark);
-    });
-    const printFindings = (review.findings ?? boxes).map(item => {
-      const indexes = boxes.flatMap((box,index) => (item.id ? box.finding_id === item.id : box.label === item.label) ? [index+1] : []);
-      return add(el('div', 'detail'), h((indexes.length ? indexes.join(', ') + ' · ' : '') + item.label),
-        p(item.observation), ...(item.significance ? [p(item.significance)] : []), p(item.recommendation),
-        ...(item.validation ? [detail('How to validate', item.validation)] : []));
-    });
-    print.append(add(el('article', 'print-capture'), h(viewNames[key]), printStage, meta(review.url),
-      detail('Observation', review.observation), detail('Significance', review.significance), detail('Action', review.action),
-      ...printFindings));
+    }
+    const printFindings=findings.map((item,index)=>add(el('div','detail'),h((index+1)+' · '+item.label),
+      p(item.observation),...(item.significance?[p(item.significance)]:[]),p(item.recommendation),
+      ...(item.rationale?[detail('Rationale',item.rationale)]:[]),
+      ...(item.validation?[detail('How to validate',item.validation)]:[]),
+      ...(item.limitation?[detail('Limitation',item.limitation)]:[])));
+    print.append(add(el('article','print-capture'),h(viewNames[key]),printStage,meta(review.url),
+      detail('Observation',review.observation),detail('Significance',review.significance),detail('Action',review.action),...printFindings));
   }
-  return add(area, print);
+  return add(area,print);
 }
 
 function strategy(report) {

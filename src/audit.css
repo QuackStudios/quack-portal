@@ -269,7 +269,8 @@ textarea{resize:vertical}
 }
 @media(max-width:760px){
   .mast-title,.chapter-rail{display:none}
-  .masthead{min-height:62px}
+  .masthead{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:62px}
+  .mast-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
   .mast-actions>button{display:inline-flex}
   .report-layout{display:block}
   .report-main{padding:23px var(--gutter) 96px}
@@ -303,10 +304,7 @@ textarea{resize:vertical}
   .chapter-position{font-size:.75rem}
   .roaditem{grid-template-columns:1fr;gap:8px}
 }
-@media(max-width:360px){
-  .masthead .mode-label{display:none}
-  .masthead .mast-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
-}
+@media(max-width:360px){.masthead .mode-label{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{
   @page{margin:15mm}

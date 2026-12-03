@@ -11,7 +11,7 @@ import { portalRoutes } from './portal.js';
 import { ingestionRoutes } from './enquiries.js';
 import { auditMachinePath, auditRoutes } from './audits.js';
 import { auditWorkflowPath, auditWorkflowRoutes } from './audit-workflow.js';
-import { isShareSession } from './audit-origin.js';
+import { isShareEnquiry, isShareSession } from './audit-origin.js';
 import type { GoogleClient } from './google-provider.js';
 import type { InsightInterpreter } from './insights.js';
 
@@ -23,7 +23,7 @@ const staticFiles = new Map<string, readonly [string,string]>([
   ['/audit-ready-paper.jpg',['audit-ready-paper.jpg','image/jpeg']],
   ...['findings','priorities','arrow'].map(name => ['/audit-ready-'+name+'.png',['audit-ready-'+name+'.png','image/png']] as const),
   ...['audit-serif','audit-serif-italic'].map(name => ['/'+name+'.woff2',[name+'.woff2','font/woff2']] as const),
-  ...['app','api','charts','domain','screens','ui','audit-entry','audit-share-entry','audit-model','audit-dom','audit-report','audit-review','audit-editor'].map(name => [
+  ...['app','api','charts','domain','screens','ui','audit-entry','audit-share-entry','audit-model','audit-dom','audit-report','audit-review','audit-editor','audit-fields','audit-pro','audit-metrics'].map(name => [
     '/'+name+'.mjs',[name+'.mjs','text/javascript; charset=utf-8']
   ] as const)
 ]);
@@ -68,7 +68,7 @@ export async function createApp(env:Config,pool:Database,provider:IdentityProvid
     if (env.secure) reply.header('Strict-Transport-Security','max-age=31536000');
     if (!['GET','HEAD','OPTIONS'].includes(request.method) && !pathname.startsWith('/api/forms/') &&
       !(request.method==='POST' && (auditMachinePath.test(pathname)||auditWorkflowPath.test(pathname)))) {
-      if (request.headers.origin!==env.PORTAL_ORIGIN && !(isShareSession(pathname) && request.headers.origin===env.auditPublicOrigin)) {
+      if (request.headers.origin!==env.PORTAL_ORIGIN && !((isShareSession(pathname) || isShareEnquiry(pathname)) && request.headers.origin===env.auditPublicOrigin)) {
         throw new HttpError(403,'origin_mismatch','Request origin is unavailable.');
       }
     }
@@ -109,7 +109,9 @@ export async function createApp(env:Config,pool:Database,provider:IdentityProvid
           (select id from quack.website_audit_workspace_links limit 1),
           (select org_id from quack.crm_connections limit 1),
           (select make_wake_state from quack.website_audit_requests limit 1),
-          (select retry_at from quack.website_audit_mail limit 1)`));
+          (select retry_at from quack.website_audit_mail limit 1),
+          (select id from quack.website_audit_pro_requests limit 1),
+          (select revision from quack.website_audit_review_history limit 1)`));
         return { status:'ready' };
       } catch {
         return reply.code(503).send({ status:'unavailable' });

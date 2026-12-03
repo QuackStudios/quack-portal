@@ -88,7 +88,7 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
     .update('quack-audit-mail-share:'+id+':'+revision+':'+share).digest('hex');
   const args=[id,kind,revision,mode];
   const job=await scoped(async db=>{
-    const {rows:[request]}=await db.query<Recipient&{sent_at:Date|null}>(`select name,email,first_name,business_name,sent_at
+    const {rows:[request]}=await db.query<Recipient&{sent_at:Date|null,sent_revision:number|null}>(`select name,email,first_name,business_name,sent_at,sent_revision
       from quack.website_audit_requests where id=$1 and archived_at is null for update`,[id]);
     if(!request) throw missing();
     if(env.AUDIT_CONTROLLED_TEST_EMAIL&&id===controlledAuditId&&request.email!==env.AUDIT_CONTROLLED_TEST_EMAIL) {
@@ -99,7 +99,11 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
       const approved=await db.query('select 1 from quack.website_audit_snapshots where org_id=$1 and id=$2 and revision=$3',
         [prospectAuditOrg,id,revision]);
       if(!approved.rowCount) throw new HttpError(409,'audit_revision_unapproved','Approve the exact saved revision before sending.');
-      if(request.sent_at) return {state:'accepted'};
+      if(request.sent_at && request.sent_revision===revision) return {state:'accepted'};
+      if (!recovering) {
+        const current=await db.query('select max(revision) as revision from quack.website_audit_snapshots where org_id=$1 and id=$2',[prospectAuditOrg,id]);
+        if(current.rows[0].revision!==revision) throw new HttpError(409,'audit_revision_superseded','Open the latest approved revision before verifying delivery.');
+      }
     }
     const {rows:[old]}=await db.query(`select * from quack.website_audit_mail where (audit_id,kind,revision,mode)=($1,$2,$3,$4)`,args);
     if(mode==='staging-test'&&kind==='acknowledgement'&&!old) return {state:'disabled'};
@@ -226,7 +230,7 @@ export async function deliverAuditMail(pool:Database,env:Config,id:string,kind:A
       where (audit_id,kind,revision,mode)=($1,$2,$3,$4) and state='sending' returning audit_id`,
       [...args,next,providerId,errorCode,retryAt??null,safelyDeferred]);
     if(changed.rowCount&&providerId&&kind==='report') {
-      await db.query('update quack.website_audit_requests set sent_at=now(),sent_revision=$2,delivery_id=$3 where id=$1',[id,revision,providerId]);
+      await db.query('update quack.website_audit_requests set sent_at=now(),sent_revision=$2,delivery_id=$3 where id=$1 and (sent_revision is null or sent_revision<=$2)',[id,revision,providerId]);
       await audit(db,prospectAuditOrg,userId??null,'website_audit.delivery_confirmed',id,{revision});
     }
     return {state:next,errorCode,providerId,providerStatus,providerErrorCode,retryAt};

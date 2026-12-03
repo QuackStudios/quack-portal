@@ -1,3 +1,4 @@
+import { mountProDesk } from './audit-pro.mjs';
 import { api } from './api.mjs';
 import { mountReport } from './audit-report.mjs';
 import { mountReview } from './audit-review.mjs';
@@ -52,10 +53,15 @@ async function openQueue() {
 }
 
 async function open() {
+  if (location.pathname === '/agency/audits/pro') {
+    frame(root,'Agency Audit Desk',link('Back to Audit Desk','/#audit-desk'));
+    return mountProDesk(root,api);
+  }
   if (location.pathname === agencyQueue) return openQueue();
   if (mode === 'audits' && id === 'linked') {
-    const {report} = await api(reportsUrl + '/linked/' + encodeURIComponent(parts[4]));
-    mountReport(root,report);
+    const path = reportsUrl + '/linked/' + encodeURIComponent(parts[4]);
+    const {report,revision} = await api(path);
+    mountReport(root,report,{revision,submitPro:body=>api(path+'/pro-request',{method:'POST',body})});
     return;
   }
   if (!id) {
@@ -69,8 +75,11 @@ async function open() {
   }
   if (mode === 'audit-review' && parts[4] !== 'preview') return openAuditReview(root,org,id,agencyQueue);
   const preview = mode === 'audit-review';
-  const { report } = await api(preview ? reviewUrl + '/' + id + '/preview' : reportsUrl + '/' + id);
-  mountReport(root, report, { preview, reviewUrl: preview ? reviewUrl + '/' + id : undefined });
+  const path = preview ? reviewUrl + '/' + id + '/preview' : reportsUrl + '/' + id;
+  const requested = new URLSearchParams(location.search).get('revision');
+  const {report,revision} = await api(path + (requested && !preview ? '?revision=' + encodeURIComponent(requested) : ''));
+  mountReport(root, report, {preview, revision, reviewUrl:preview ? reviewUrl + '/' + id : undefined,
+    submitPro:preview ? undefined : body => api(path+'/pro-request',{method:'POST',body})});
 }
 
 export async function openAuditReview(root,org,id,back) {
@@ -139,9 +148,15 @@ export async function openAuditReview(root,org,id,back) {
         preview:()=>api(path+'/request/email'),
         send:revision=>api(path+'/request/email',{method:'POST',body:{revision,confirmed:true}})
       }:undefined,
+      reopen: async revision => {
+        await api(path+'/reopen',{method:'POST',body:{revision}});
+        location.reload();
+      },
+      history: revision => api(path+'/history'+(revision ? '?revision='+revision : '')),
       save: body => api(path, { method: 'PATCH', body }),
       approve: revision => api(path + '/approve', { method: 'POST', body: { revision, evidenceChecked: true, recommendationsChecked: true, previewChecked: true } })
     });
+    if(draft.proRequests) root.append(add(el('div','review-main'),link(draft.proRequests + (draft.proRequests===1 ? ' Pro enquiry' : ' Pro enquiries'),'/agency/audits/pro')));
     if(contact) root.append(add(el('div','review-main'),contact));
 }
 

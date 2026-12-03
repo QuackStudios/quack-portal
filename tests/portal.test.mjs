@@ -19,7 +19,8 @@ import { join } from 'node:path';
 import { googleClient } from '../build/server/google-provider.js';
 import { openAIInterpreter } from '../build/server/insights.js';
 import { chromium } from 'playwright';
-import { criteria } from '../src/audit-model.mjs';
+import { indexScore, labValue, lighthouseScore } from '../src/audit-metrics.mjs';
+import { criteria, referringDomains, scoreReport } from '../src/audit-model.mjs';
 import { prospectAuditOrg, prospectAuditSite } from '../build/server/audit-scope.js';
 import { isPublicAuditPath } from '../build/server/audit-origin.js';
 import { recoverAuditMail } from '../build/server/audit-mail.js';
@@ -70,7 +71,7 @@ async function fixture(t,{local=false,google,interpreter,identity,invitationEmai
     ...(interpreter?{ai:{key:'mock-key',model:'mock-model',dailyLimit:1}}:{}),invitationEmail,AUDIT_INGEST_KEY:auditKey,...crm};
   const pg=new PGlite();
   await pg.exec('create schema auth; create table auth.users (id uuid primary key,email text unique not null)');
-  for (const file of ['001_portal.sql','002_operations.sql','003_google.sql','004_ingestion_and_admin.sql','005_insight_interpretations.sql','006_agency_integrations.sql','007_enquiry_company.sql','008_reporting_quarantine.sql','009_protect_quarantined_assignments.sql','010_google_automation.sql','011_client_onboarding.sql','012_archive_workspaces.sql','013_invitation_delivery_diagnostics.sql','014_website_audits.sql','015_website_audit_shares.sql','016_prospect_audits.sql','017_workspace_crm.sql','018_audit_crm_workflow.sql','019_audit_journey.sql','020_audit_mail_staging_test.sql','021_audit_mail_quota.sql','022_audit_make_wake.sql']) {
+  for (const file of ['001_portal.sql','002_operations.sql','003_google.sql','004_ingestion_and_admin.sql','005_insight_interpretations.sql','006_agency_integrations.sql','007_enquiry_company.sql','008_reporting_quarantine.sql','009_protect_quarantined_assignments.sql','010_google_automation.sql','011_client_onboarding.sql','012_archive_workspaces.sql','013_invitation_delivery_diagnostics.sql','014_website_audits.sql','015_website_audit_shares.sql','016_prospect_audits.sql','017_workspace_crm.sql','018_audit_crm_workflow.sql','019_audit_journey.sql','020_audit_mail_staging_test.sql','021_audit_mail_quota.sql','022_audit_make_wake.sql','023_audit_editor_and_pro.sql','024_audit_desk_business_search.sql']) {
     await pg.exec(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
   }
   await pg.query('insert into auth.users(id,email) values($1,$2)',[ids.alice,'alice@example.test']);
@@ -1871,6 +1872,27 @@ test('AI interpretation uses verified aggregate evidence, bounded usage and a ru
     [{input_tokens:100,output_tokens:15,status:'success'}]);
 });
 
+test('audit metric thresholds separate zero, unavailable and device-specific results', () => {
+  assert.deepEqual([null,0,.49,.5,.89,.9,1,90].map(value=>lighthouseScore(value).tone),
+    ['neutral','priority','priority','opportunity','opportunity','good','good','neutral']);
+  assert.equal(lighthouseScore(.64).value,'64/100');
+  assert.equal(indexScore(0),'0/100');
+  assert.equal(labValue('lcp_ms',2500,'mobile').tone,'good');
+  assert.equal(labValue('lcp_ms',4001,'mobile').tone,'priority');
+  assert.equal(labValue('fcp_ms',1801,'desktop').tone,'opportunity');
+  assert.equal(labValue('cls',.25,'mobile').tone,'opportunity');
+  assert.equal(labValue('tbt_ms',200,'mobile').tone,'good');
+  assert.equal(labValue('tbt_ms',200,'desktop').tone,'opportunity');
+  assert.equal(labValue('tbt_ms',351,'desktop').tone,'priority');
+  assert.deepEqual(referringDomains({domains:[]}),[]);
+  assert.equal(referringDomains({domains:['one.test']}).length,1);
+  assert.equal(referringDomains({domains:['one.test','two.test']}).length,2);
+  assert.equal(referringDomains({backlink_records:[
+    {source_domain:'low.test',quality_rating:'Low',link_count:10},
+    {source_domain:'high.test',quality_rating:'High',link_count:1}
+  ]})[0].source_domain,'high.test');
+});
+
 test('website audit delivery, approval and screenshots remain private, immutable and revision scoped', async t => {
   const auditKey = '7c'.repeat(32);
   const browserPath = process.env.PLAYWRIGHT_BROWSER;
@@ -1951,9 +1973,43 @@ test('website audit delivery, approval and screenshots remain private, immutable
   const invalidBox = structuredClone(patch);
   invalidBox.strategy.reviewed_annotations[0].image_hash = '0'.repeat(64);
   assert.equal((await call('PATCH',draft,'staff',invalidBox)).statusCode,422);
+  patch.client_name = 'Reviewed Organisation A';
+  patch.strategy.overall_assessment = 'Reviewed against the complete source packet.';
+  const manual = {id:'reviewer-note',kind:'manual',label:'Reviewer website check',evidence_type:'copy',
+    url, observation:'The reviewer confirmed the source wording.',quotation:'Original service wording'};
+  const manualVisual = {id:'reviewer-visual',kind:'manual',label:'Reviewer visual check',evidence_type:'visual',
+    url,secondary_url:'https://a.example/services',observation:'Reviewed the mobile layout and service page.'};
+  patch.manual_evidence = [manual,manualVisual];
+  for (const category of criteria) for (const [index,[key]] of category.checks.entries()) {
+    patch.strategy.rubric[category.key][key] = {score:index,evidence:'Reviewer justification for '+key,
+      observation:'Additional context',evidence_ids:['reviewer-note','reviewer-visual'],
+      quotes:category.key==='copy'?[{evidence_id:manual.id,text:manual.quotation}]:[]};
+  }
+  for (let i=1;i<5;i++) patch.strategy.reviewed_annotations.push({
+    ...patch.strategy.reviewed_annotations[0],id:'box-'+i,x0:10+i
+  });
+  patch.measured_evidence = structuredClone(report.measured_evidence);
+  patch.measured_evidence.mobile = {...unavailable,status:'available',performance:.91,tbt_ms:200};
+  patch.measured_evidence.offpage = {...patch.measured_evidence.offpage,status:'available',http_status:200,total_links:45,
+    referring_domains:8,spam_score:0,backlink_records:Array.from({length:8},(_,i)=>({
+      source_domain:'source-'+i+'.example',link_count:8-i,pagerank_rank:10+i,quality_rating:'High'
+    }))};
+  patch.correction_details = ['mobile','offpage'].map(section=>({section,reason:'Verified in the source records',source_url:url}));
+  const noCorrection = {...patch,correction_details:[]};
+  assert.equal((await call('PATCH',draft,'staff',noCorrection)).statusCode,422);
   const saved = await call('PATCH',draft,'staff',patch);
   assert.equal(saved.statusCode,200,saved.body);
   assert.equal(saved.json().revision,2);
+  const reloaded = (await call('GET',draft,'staff')).json();
+  assert.equal(reloaded.sourceEvidence.find(source=>source.id===manual.id).reviewer,ids.staff);
+  assert.equal(reloaded.report.strategy.reviewed_annotations.length,5);
+  assert.equal(reloaded.report.strategy.overall_assessment,patch.strategy.overall_assessment);
+  assert.equal(reloaded.measuredEvidence.offpage.backlink_records.length,8);
+  assert.equal(scoreReport(reloaded.report).count,20);
+  assert.equal(scoreReport(reloaded.report).weight,100);
+  const history = (await call('GET',draft+'/history?revision=1','staff')).json();
+  assert.equal(history.payload.measured_evidence.mobile.performance,null);
+  assert.equal((await call('GET',draft+'/history?revision=1','viewer')).statusCode,403);
   assert.equal((await call('PATCH',draft,'agency',patch)).statusCode,409);
   assert.equal((await call('GET',imageUrl,'staff')).statusCode,404);
   const attest = { revision:2,evidenceChecked:true,recommendationsChecked:true,previewChecked:true };
@@ -2001,12 +2057,36 @@ test('website audit delivery, approval and screenshots remain private, immutable
   assert.equal(publicReport.json().report.audit_id,undefined);
   assert.doesNotMatch(publicReport.body,/Private extracted source marker/);
   assert.doesNotMatch(publicReport.body,new RegExp(ids.a));
+  assert.doesNotMatch(publicReport.body,/source-[3-7]\.example|reviewer confirmed the source wording/);
+  assert.equal(publicReport.json().report.measured_evidence.offpage.locked_count,5);
+  assert.equal(publicReport.json().report.measured_evidence.offpage.backlink_records.length,3);
+  const pro = {revision:2,name:'Prospect Test',email:'prospect@example.test',objectives:'Improve conversions',
+    focusAreas:'Backlinks',source:'backlinks',consent:true};
+  assert.equal((await call('POST',publicPath+'/pro-request',null,pro)).statusCode,404);
+  assert.equal((await call('POST',publicPath+'/pro-request',null,pro,{...credentials,...origins})).statusCode,403);
+  assert.equal((await call('POST',publicPath+'/pro-request',null,{...pro,revision:1},credentials)).statusCode,404);
+  const enquiry = await call('POST',publicPath+'/pro-request',null,pro,credentials);
+  assert.equal(enquiry.statusCode,200,enquiry.body);
+  assert.equal((await call('POST',publicPath+'/pro-request',null,{...pro,email:pro.email.toUpperCase()},credentials)).statusCode,200);
+  assert.equal((await call('GET','/api/agency/audit-pro-requests','viewer')).statusCode,403);
+  const {requests} = (await call('GET','/api/agency/audit-pro-requests','staff')).json();
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].audit_id,id);
+  const enquiryPath='/api/agency/audit-pro-requests/'+requests[0].id;
+  const management={status:'contacted',notes:'Private agency note',updatedAt:requests[0].updated_at};
+  assert.equal((await call('PATCH',enquiryPath,'staff',management)).statusCode,200);
+  assert.equal((await call('PATCH',enquiryPath,'staff',management)).statusCode,409);
+  assert.equal((await call('POST',draft+'/reopen','staff',{revision:2})).statusCode,200);
+  assert.equal((await call('POST',draft+'/approve','staff',{...attest,revision:3})).statusCode,200);
+  assert.equal((await call('GET',approved,'viewer')).json().revision,3);
+  assert.equal((await call('GET',publicPath,null,undefined,credentials)).json().revision,2);
   const sharedImage = publicReport.json().report.images.desktop.src;
   assert.equal((await call('GET',sharedImage)).statusCode,404);
   assert.equal((await call('GET',sharedImage,null,undefined,credentials)).statusCode,200);
   assert.equal((await call('GET',sharedImage.replace('revision=2','revision=1'),null,undefined,credentials)).statusCode,404);
   await pg.query("update quack.website_audit_shares set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=$1",[share.id]);
   assert.equal((await exchange()).statusCode,404);
+  assert.equal((await call('POST',publicPath+'/pro-request',null,pro,credentials)).statusCode,404);
   assert.equal((await call('GET',sharedImage,null,undefined,credentials)).statusCode,404);
   assert.equal((await call('DELETE',shareManager+'/'+share.id,'staff')).statusCode,204);
   assert.ok((await call('GET',shareManager,'staff')).json().shares[0].revoked_at);
@@ -2062,8 +2142,19 @@ test('website audit delivery, approval and screenshots remain private, immutable
   }
   if (browserPath) {
     const pendingId = '40000000-0000-4000-8000-000000000002';
+    const screenshot = await readFile(new URL('../src/audit-ready-findings.png',import.meta.url));
+    const capture = {...report.images.desktop,sha256:createHash('sha256').update(screenshot).digest('hex'),
+      width:screenshot.readUInt32BE(16),height:screenshot.readUInt32BE(20)};
+    const pendingReport = structuredClone(report);
+    pendingReport.audit_id = pendingId;
+    pendingReport.images = {desktop:capture,mobile:capture};
+    pendingReport.evidence.push({...report.evidence[0],id:'mobile-capture',image_id:'mobile'});
+    pendingReport.strategy.screenshot_reviews.mobile = {...report.strategy.screenshot_reviews.desktop,
+      evidence_ids:['mobile-capture'],findings:[{...report.strategy.screenshot_reviews.desktop.findings[0],id:'mobile-logo',
+        evidence_ids:['mobile-capture'],recommendation:'Validate the logo at small screen sizes.'}]};
+    const encoded = screenshot.toString('base64');
     const pending = await app.inject({method:'POST',url:ingest.replace(id,pendingId),
-      payload:{...payload,report:{...report,audit_id:pendingId}},headers:{authorization:'Bearer ' + auditKey}});
+      payload:{status:'draft',report:pendingReport,image_bytes:{desktop:encoded,mobile:encoded}},headers:{authorization:'Bearer ' + auditKey}});
     assert.equal(pending.statusCode,201,pending.body);
     await app.listen({port:4186,host:'127.0.0.1'});
     const origin = 'http://127.0.0.1:4186';
@@ -2078,21 +2169,94 @@ test('website audit delivery, approval and screenshots remain private, immutable
     await context.addCookies([{name:'quack_access',value:'viewer',url:origin}]);
     await page.goto(origin + approved.replace('/api','') + '#evidence');
     await page.reload();
-    await page.locator('.scene-evidence:visible h1').waitFor();
+    await page.locator('.scene-evidence:visible h1').waitFor({timeout:5000}).catch(async error => {
+      throw new Error(error.message + '\n' + (await page.locator('body').innerText()) + '\n' + errors.join('\n'));
+    });
     await page.locator('.evidence-screen img').evaluate(image => image.decode());
-    assert.equal(await page.locator('.evidence-screen .hotspot').count(),1);
+    assert.equal(await page.locator('.evidence-screen .hotspot').count(),5);
     await page.goto(origin + draft.replace('/api','').replace(id,pendingId));
     await page.getByRole('heading',{name:'Audit unavailable'}).waitFor();
     await context.addCookies([{name:'quack_access',value:'staff',url:origin}]);
     await page.reload();
-    await page.getByRole('heading',{name:'Screenshot annotations'}).waitFor();
-    await page.getByRole('button',{name:'Add centred box'}).click();
-    await page.getByRole('button',{name:'Save changes'}).click();
+    await page.getByText('Screenshot annotations',{exact:true}).click();
+    const addBox=page.getByRole('button',{name:'Add centred box'});
+    for (let i=0;i<5;i++) await addBox.click();
+    await page.getByRole('button',{name:'Undo',exact:true}).click();
+    await page.getByRole('button',{name:'Redo',exact:true}).click();
+    await page.getByLabel('Annotation label').fill('Reviewed area');
+    await page.getByLabel('Annotation label').press('Tab');
+    await page.getByRole('button',{name:'Mobile',exact:true}).click();
+    for (let i=0;i<5;i++) await addBox.click();
+    const lastBox = page.locator('.editor-box[data-command=box]');
+    await lastBox.press('ArrowLeft');
+    await page.getByRole('button',{name:'Remove box'}).click();
+    await page.getByRole('button',{name:'Undo',exact:true}).click();
+    await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+    assert.equal(await page.locator('.editor-box').count(),5);
+    await page.getByRole('button',{name:'Fit',exact:true}).click();
+    await page.getByRole('button',{name:'Draw new box',exact:true}).click();
+    const stage = page.locator('.editor-stage');
+    await stage.scrollIntoViewIfNeeded();
+    const bounds = await stage.boundingBox();
+    await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.18);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x+bounds.width*.45,bounds.y+bounds.height*.39,{steps:5});
+    await page.mouse.up();
+    assert.equal(await page.locator('.editor-box').count(),6);
+    const right = page.getByLabel('Right (px)');
+    const beforeResize = Number(await right.inputValue());
+    await right.fill(String(beforeResize+10));
+    await page.getByRole('button',{name:'Apply coordinates'}).click();
+    assert.equal(Number(await right.inputValue()),beforeResize+10);
+    await page.getByRole('button',{name:'Remove box'}).click();
+    await page.getByText('V4 scores and justification',{exact:true}).click();
+    await page.getByText(/^Conversion & lead generation/).click();
+    const firstCheck = page.getByRole('group',{name:'Next-step clarity'});
+    await firstCheck.getByLabel('Score').selectOption('0');
+    await firstCheck.getByLabel('Justification').fill('A documented severe failure in this fixture.');
+    await firstCheck.getByText('Choose evidence',{exact:true}).click();
+    await firstCheck.getByRole('checkbox',{name:/Desktop first viewport.*capture/}).first().check();
+    await page.getByRole('button',{name:'Save draft'}).click();
     await page.getByText(/Changes saved/).waitFor();
-    for (const input of await page.getByRole('checkbox').all()) await input.check();
+    await page.reload();
+    await page.getByText('Screenshot annotations',{exact:true}).click();
+    await page.locator('[data-command=box-picker]').waitFor();
+    assert.equal(await page.locator('[data-command=box-picker]').locator('option').count(),6);
+    await page.getByRole('button',{name:'Mobile',exact:true}).click();
+    await page.locator('[data-command=box-picker]').waitFor();
+    assert.equal(await page.locator('[data-command=box-picker]').locator('option').count(),6);
+    for (const input of await page.locator('.review-main > section.ruled input[type=checkbox]').all()) await input.check();
     await page.getByRole('button',{name:'Approve report'}).click();
     await page.getByRole('button',{name:'Confirm approval'}).click();
     await page.getByRole('heading',{name:'Report approved'}).waitFor();
+    const latestShare = (await call('POST',shareManager,'staff',{days:1})).json();
+    const link = new URL(latestShare.url);
+    const signedOut = await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+    const customer = await signedOut.newPage();
+    await customer.goto(origin+link.pathname+link.hash);
+    await customer.getByRole('button',{name:'Chapters',exact:true}).click();
+    await customer.getByRole('button',{name:/Technical health/}).click();
+    assert.equal(await customer.locator('.backlink-panel tbody tr').count(),3);
+    assert.equal(await customer.locator('.backlink-upgrade .specimen-row').count(),5);
+    await customer.locator('.scene-technical').getByRole('button',{name:'Request a Pro Audit'}).click();
+    const form = customer.getByRole('dialog',{name:'Request a Pro Audit'});
+    await form.getByLabel('Your name').fill('Browser QA');
+    await form.getByLabel('Email',{exact:true}).fill('browser@example.test');
+    await form.getByLabel('What would you like to achieve?').fill('Refine our website navigation.');
+    await form.getByRole('checkbox').check();
+    await form.getByRole('button',{name:'Send request'}).click();
+    await form.getByRole('heading',{name:'Your Pro audit request has been received.'}).waitFor();
+    await form.getByRole('button',{name:'Close',exact:true}).click();
+    await customer.setViewportSize({width:1280,height:900});
+    await customer.getByRole('button',{name:/Your next steps/}).click();
+    await customer.locator('.scene-roadmap').getByRole('button',{name:'Request a Pro Audit'}).click();
+    await form.getByRole('heading',{name:'Your Pro audit request has been received.'}).waitFor();
+    await form.getByRole('button',{name:'Close',exact:true}).click();
+    await customer.emulateMedia({media:'print'});
+    assert.equal(await customer.locator('.print-capture .hotspot:visible').count(),5);
+    const pdf = await customer.pdf({format:'A4',printBackground:true});
+    assert.ok(pdf.subarray(0,5).equals(Buffer.from('%PDF-')));
+    await signedOut.close();
     assert.deepEqual(errors,[]);
     await context.close();
   }

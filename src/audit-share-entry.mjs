@@ -16,8 +16,12 @@ async function openShare() {
   }
   const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
   if (!response.ok) throw new Error();
-  const { report } = await response.json();
-  mountReport(root, report);
+  const {report,revision} = await response.json();
+  mountReport(root,report,{revision,submitPro:async body => {
+    const response = await fetch(path+'/pro-request',{method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if (!response.ok) throw Object.assign(new Error('Request failed'),{status:response.status});
+  }});
 }
 
 openShare().catch(() => {

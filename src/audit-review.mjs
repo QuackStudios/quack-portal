@@ -1,5 +1,6 @@
+import { auditFields, measurementFields } from './audit-fields.mjs';
 import { mountEditor } from './audit-editor.mjs';
-import { roadmap, scoreReport } from './audit-model.mjs';
+import { scoreReport } from './audit-model.mjs';
 import { add, button, el, frame, h, link, meta, p, title } from './audit-dom.mjs';
 
 function mountShareControls(actions) {
@@ -201,7 +202,7 @@ export function mountReview(root, initial, actions) {
     return;
   }
   const heading = add(el('div', 'review-head'), add(el('div'), title(report.client_name),
-    p('Verify the findings and mark up the original captures before approving the report.')));
+    p('Edit the assessment, verify its evidence and preview the report before approving it.')));
   mast.querySelector('.mast-actions').prepend(el('span', 'mode-label', demo ? 'Demo review' : 'Agency only'));
   const message = el('p', 'review-status');
   message.setAttribute('role', 'status');
@@ -212,6 +213,12 @@ export function mountReview(root, initial, actions) {
 
   function renderApproved() {
     main.replaceChildren(heading, h('Report approved'), p(demo ? 'Approved for this local demonstration.' : 'This revision can be shared privately from the controls below.'),
+      ...(actions.reopen ? [button('Start a new revision','quiet',async event => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        try { await actions.reopen(revision); }
+        catch (error) { announce(error.message,true); control.disabled = false; }
+      }),message] : []),
       ...(actions.approved ? [link('Open approved report', actions.approved, 'primary')] : []),
       ...(actions.shares ? [mountShareControls(actions.shares)] : []),
       ...(actions.delivery ? [mountDelivery(actions.delivery)] : []),
@@ -224,7 +231,7 @@ export function mountReview(root, initial, actions) {
 
   let changed = false;
   let busy = false;
-  const score = scoreReport(report);
+  if (initial.measuredEvidence) report.measured_evidence = initial.measuredEvidence;
   const preview = link('Open saved preview', actions.preview);
   if (!demo) preview.target = '_blank';
   preview.rel = 'noopener';
@@ -234,14 +241,17 @@ export function mountReview(root, initial, actions) {
       announce('Save changes before opening the preview.', true);
     }
   });
-  const save = button('Save changes', 'primary', async () => {
+  const save = button('Save draft', 'primary', async () => {
     busy = true;
     sync();
     try {
       const record = await actions.save({ revision, strategy: report.strategy, consultant_insights: report.consultant_insights,
-        marketing: report.marketing });
+        marketing: report.marketing, client_name:report.client_name, context:report.scope.context,
+        ...(demo ? {} : {manual_evidence:editors.manual, measured_evidence:report.measured_evidence,
+          correction_details:measurements.corrections.filter(item => item.reason || item.source_url)}) });
       revision = record.revision;
       changed = false;
+      heading.querySelector('h1').textContent = report.client_name;
       announce('Changes saved. Open the saved preview to check revision ' + revision + '.');
     } catch (error) {
       announce(error.message, true);
@@ -287,7 +297,15 @@ export function mountReview(root, initial, actions) {
   const statusLine = meta('');
   const editControls = [];
   function sync() {
-    statusLine.textContent = 'Revision ' + revision + ' · ' + (changed ? 'Unsaved edits' : 'Saved draft') + ' · ' + (score.overall ?? 'N/A') + '/100';
+    const score = scoreReport(report);
+    const value = score.overall === null ? 'N/A' : score.overall + '/100';
+    statusLine.textContent = 'Revision ' + revision + ' · ' + (busy ? 'Saving…' : changed ? 'Unsaved edits' : 'Saved draft') +
+      ' · ' + value + ' · ' + score.count + '/20 assessed · ' + score.weight + '% weighting' + (score.provisional ? ' · Provisional' : '');
+    root.dataset.auditDirty = String(changed || busy);
+    for (const category of score.categories) {
+      const label = editors.categoryLabels.get(category.key);
+      if (label) label.textContent = category.name + ' · ' + (category.score === null ? 'N/A' : category.score + '/100') + ' · ' + category.count + '/4 assessed';
+    }
     save.disabled = !changed || busy;
     approve.disabled = changed || busy || checks.some(label => !label.firstElementChild.checked);
     preview.setAttribute('aria-disabled', String(changed || busy));
@@ -299,53 +317,67 @@ export function mountReview(root, initial, actions) {
     sync();
   }
   const editor = el('section');
-  const writing = add(el('details', 'scope-details'), el('summary', '', 'Edit written findings and recommendations'));
-  const sources = add(el('details', 'scope-details'), el('summary', '', 'Check assessment evidence and priorities'),
-    ...score.categories.map(category => add(el('fieldset'), el('legend', '', category.name + ' · ' + (category.score ?? 'N/A')),
-      ...(category.checks ?? []).map(([key, label]) => {
-        const item = report.strategy.rubric[category.key][key];
-        return add(el('div', 'detail'), h(label + ' · ' + (item.score === null ? 'N/A' : item.score + '/4')), p(item.evidence),
-          ...(item.evidence_ids?.length ? [meta('Evidence · ' + item.evidence_ids.join(', '))] : []));
-      }))),
-    ...roadmap(report).map(item => add(el('div', 'detail'), h(item.priority + ' · ' + item.title), p(item.action))));
-  function fields(label, item, specs) {
-    const group = add(el('fieldset'), el('legend', '', label));
-    for (const [key, label, max] of specs) {
-      const field = el('textarea');
-      field.rows = 2;
-      field.maxLength = max;
-      field.value = item[key];
-      field.addEventListener('input', () => { item[key] = field.value; update(); });
-      group.append(add(el('label', 'form-label'), label, field));
-    }
-    return group;
-  }
-  const sourcePacket = add(el('details', 'scope-details'), el('summary', '', 'Inspect the source evidence'));
-  for (const source of initial.sourceEvidence ?? []) {
-    const group = add(el('details', 'scope-details'), el('summary', '', source.id + ' ? ' + source.label),
-      meta([source.kind,source.image_id ?? source.url,source.measured_at].filter(Boolean).join(' ? ')),
-      ...(source.visible_text ?? source.extracted_text ?? [source.detail]).filter(Boolean).map(p));
-    sourcePacket.append(group);
-  }
-  if (sourcePacket.childElementCount > 1) sources.append(sourcePacket);
-  writing.append(fields('Executive view', report.strategy, [['executive_summary', 'Summary', 3500], ['strength', 'Strength', 1000], ['opportunity', 'Opportunity', 1000]]));
-  for (const [view, review] of Object.entries(report.strategy.screenshot_reviews)) {
-    const viewSection = add(el('details', 'scope-details'), el('summary', '', review.url + ' · ' + view));
-    viewSection.append(fields('Capture review', review, [['observation', 'Observation', 3500], ['significance', 'Significance', 3500], ['action', 'Recommended action', 3500]]));
-    for (const finding of review.findings ?? []) viewSection.append(fields(finding.label, finding, [
-      ['observation', 'Observation', 3500], ['significance', 'Significance', 3500], ['recommendation', 'Recommendation', 3500]]));
-    writing.append(viewSection);
-  }
-  for (const item of report.consultant_insights) writing.append(fields(item.title, item, [['analysis', 'Analysis', 3500], ['action', 'Action', 3500], ['validation', 'Validation', 3500]]));
-  for (const item of report.strategy.roadmap) writing.append(fields(item.title, item, [['action', 'Action', 3500], ...(item.validation ? [['validation', 'Validation', 3500]] : [])]));
-  for (const item of report.marketing.rewrites) writing.append(fields(item.element, item, [['suggested', 'Suggested copy', 3500], ['reason', 'Reason', 3500]]));
-
-  editControls.push(editor, writing, checks[0], checks[1], checks[2]);
-  main.append(heading, statusLine, message, add(el('div', 'controls'), save, preview), add(el('div', 'ruled'), h('Screenshot annotations'), editor),
-    writing, sources, add(el('section', 'ruled'), h('Editorial approval'), ...checks, approve), confirm);
-  mountEditor(editor, report, update, announce);
+  const editors = auditFields(report,initial.sourceEvidence ?? [],update);
+  const measurements = measurementFields(report,update);
+  const annotations = add(el('details','scope-details editorial-panel'),el('summary','','Screenshot annotations'),editor);
+  annotations.ontoggle = () => {
+    if (!annotations.open) return;
+    editor.replaceChildren();
+    mountEditor(editor, report, update, announce, editors);
+  };
+  editControls.push(annotations,editors.writing,measurements.area,...checks);
+  const reviewHistory = actions.history ? mountHistory(actions.history) : null;
+  main.append(heading, add(el('div','editor-save-bar'),statusLine,message,add(el('div','controls'),save,preview)),
+    editors.writing, annotations, measurements.area, ...(reviewHistory ? [reviewHistory] : []),
+    add(el('section','ruled'),h('Editorial approval'),...checks,approve), confirm);
   sync();
-  window.addEventListener('beforeunload', event => {
-    if (changed) event.preventDefault();
-  });
+  const guardUnload = event => {
+    if (!root.isConnected) { window.removeEventListener('beforeunload',guardUnload); return; }
+    if (changed || busy) event.preventDefault();
+  };
+  window.addEventListener('beforeunload', guardUnload);
+}
+
+function mountHistory(load) {
+  const area = add(el('details','scope-details editorial-panel'),el('summary','','Revision history'));
+  const content = el('div');
+  area.append(content);
+  area.ontoggle = async () => {
+    if (!area.open) return;
+    content.replaceChildren(meta('Loading revision history?'));
+    try {
+      const {revisions} = await load();
+      content.replaceChildren(...(revisions.length ? revisions.map(item => {
+        const entry = add(el('details','scope-details'),el('summary','','Revision ' + item.revision + ' · ' + new Date(item.captured_at).toLocaleString('en-AU')));
+        entry.append(meta(item.revised_by ? 'Reviewer ' + item.revised_by : 'Baseline available when editing began'));
+        entry.ontoggle = async () => {
+          if (!entry.open || entry.dataset.loaded) return;
+          try {
+            const {payload} = await load(item.revision);
+            const download = button('Download revision record','quiet',() => {
+              const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+              const linkNode = link('Download',url);
+              linkNode.download = 'audit-revision-' + item.revision + '.json';
+              linkNode.click();
+              setTimeout(() => URL.revokeObjectURL(url),1000);
+            });
+            const corrected = new Map(payload.corrections?.map(item => [item.section,item]));
+            entry.append(p(payload.strategy.executive_summary),...Object.entries(payload.measured_evidence).map(([section,data]) => {
+              const details = add(el('details','scope-details'),el('summary','',section === 'offpage' ? 'Off-page measurements' : section + ' Lighthouse'));
+              const list = el('dl','metric-list');
+              for (const [key,value] of Object.entries(data)) {
+                if (value == null || Array.isArray(value)) continue;
+                list.append(add(el('div','readout'),el('dt','',key.replaceAll('_',' ')),el('dd','',String(value))));
+              }
+              const correction = corrected.get(section);
+              return add(details,list,...(correction ? [meta('Manually verified · ' + correction.reason + ' · ' + correction.source_url)] : []));
+            }),download);
+            entry.dataset.loaded = 'true';
+          } catch (error) { entry.append(meta(error.message)); }
+        };
+        return entry;
+      }) : [p('The first save will retain the starting report and each subsequent edit.')]));
+    } catch (error) { content.replaceChildren(meta(error.message)); }
+  };
+  return area;
 }

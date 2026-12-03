@@ -4,10 +4,15 @@ The website experience audit is a standalone Quack Studios product. Prospects re
 
 ## Review
 
-1. Match the 20 scores and recommendations to the supplied evidence. The review workspace includes the source packet, report scope and measured priorities. For issues that require corrected source data or a fresh analysis, send a new delivery with a new audit ID.
-2. In **Screenshot annotations**, select a capture and finding. Drag to draw or move a rectangle. Drag any corner to resize. **Fit**, **Zoom in**, **Zoom out**, **Actual size** and **Pan screenshot** help position it. Pixel fields edit edges, and arrow keys move the focused box. Hold Shift for a larger step. **Undo**, **Redo** and **Remove box** work across capture tabs. Whole-viewport findings use written evidence.
-3. Save your changes. Open the saved preview and confirm the intended workspace, all claims, layout, scope and any boxes. Complete the editorial checks and approve. A conflicting edit requires reloading the latest revision.
-4. Print or save a PDF from the approved report’s final chapter. It uses the same scores, written reviews, original captures and approved boxes.
+1. Open the draft in **Agency Audit Desk**. Edit business context, the executive summary, strengths, opportunities and overall assessment. Each of the 20 V4 criteria has a grade, justification, optional observation, evidence references and quotations. Use **N/A** when you lack evidence. Grade 0 records an assessed severe failure. Category scores and coverage in the editor use the same scoring engine as the report.
+2. Expand **Source evidence and manual observations** to inspect collected text and add reviewer evidence. Select its type and record the observation, source URL and exact wording where applicable. Attach an optional PNG up to 500 KB for agency review. Only the label and reference ID of reviewer evidence enter the customer evidence catalogue. Quoted text entered in an approved finding or criterion is customer-facing. The server stamps the reviewer identity and time. The Make intake still applies its original evidence rules.
+3. Edit screenshot reviews, visual findings, consultant analysis, journey, copy rewrites, technical commentary, roadmap, priorities, effort, validation and limitations. Use the list controls to add, duplicate, reorder or remove entries. The automatic mobile LCP action can be switched off or copied into the editable roadmap.
+4. Use **Correct measured data** to change Lighthouse or backlink measurements. Enter a source URL and reason for each section changed. Category scores are fractions from 0 to 1, timing inputs are in milliseconds and CLS is unitless. Corrected measurements flow into scoring and the published view carries the correction source, reason and date. Revision History retains the provider baseline available at the first edit and subsequent revisions. Earlier edits made before this feature may already have replaced the original editorial wording.
+5. Under **Screenshot annotations**, choose a capture and finding. Draw an annotation with the pointer or use **Add centred box** and the pixel coordinate fields. Enable **Draw new box** to draw through an existing box. Select any box to move, resize, relabel, reassign or delete it. Use arrow keys to move a focused box and Shift for a larger step. **Undo** and **Redo** apply to annotation changes during the editing session.
+6. Save the draft and open **Open saved preview**. Confirm the intended workspace, every claim and the mobile and desktop layout, then complete the checks and approve. A conflict requires reloading the latest revision. **Start a new revision** reopens an approved audit as a draft. It retains the old snapshot and its existing links. Approving a new revision makes it the default for direct viewing and new links. Earlier shares and workspace associations continue to use their original revision. Use **Verify & send** to explicitly send the currently approved revision.
+7. Print or save PDF from the final chapter. The print view renders all captures and their verified annotations.
+
+Each annotation carries an independent ID, a capture key, a finding ID, the original image SHA-256, an optional label and its four edges. Each edge is an integer in 0–1000, relative to the source image. Original image bytes are stored separately. The server verifies capture hash and finding association before saving. Legacy boxes without IDs remain readable. A report can carry up to 240 annotations, including multiple rectangles for the same finding. Whole-viewport findings are written observations.
 
 The portal keeps draft evidence private to the agency. A newly approved prospect audit stays outside client workspaces. An agency admin can optionally choose **Client workspace association** in the approved review. This grants members of one selected workspace access to the same approved revision under **Approved reports**. Removing the association blocks subsequent report and screenshot requests from that workspace. Private share links retain their independent expiry and revocation settings. Existing workspace audits retain their original access. Agency reviewers can also create a link under **Prospective client access** after approval. Links expire after 1, 7 or 30 days and can be revoked individually. Copy the address when it is created. Anyone with it can read that exact approved revision until expiry or revocation. Share it through your normal client process. Approval and link creation send no messages.
 
@@ -47,14 +52,77 @@ The canonical input schema and validation are in [server/audit-contract.ts](../s
 | `strategy.roadmap`, `consultant_insights`, `marketing` | Use specific, source-linked actions and validation methods. Record limitations and trade-offs. Leave unsupported insight or rewrite arrays empty. A rewrite’s original wording must match its evidence. The mobile LCP investigation is added deterministically when lab LCP exceeds 4 seconds. |
 | `measured_evidence` | Supply separate mobile and desktop PageSpeed records and a Crawly off-page result. Use provider status, URL and timestamp. Failed or unavailable metrics must be null. A zero-link lookup retains its coverage caveat. |
 
-A new successful or failed delivery returns 201. An identical delivery returns 200, including after reviewer edits or approval. Retry transient failure with the same ID and unchanged body, using bounded backoff. A failed record can be replaced by a successful retry under the same ID. A different delivery to an existing draft or approved report returns 409. Invalid schema or evidence cannot replace a saved record. To publish an updated audit, deliver and approve a new report. Set up Make’s own failed-stage handling and retain compact evidence for retries. The implementation introduces no provider or billing changes.
+A new successful or failed delivery returns 201. An identical delivery returns 200, including after reviewer edits or approval. Retry transient failure with the same ID and unchanged body, using bounded backoff. A failed record can be replaced by a successful retry under the same ID. A different delivery to an existing draft or approved report returns 409. Invalid schema or evidence cannot replace a saved record. Publish manual updates from a new editorial revision in the Agency Audit Desk. Set up Make’s own failed-stage handling and retain compact evidence for retries. The implementation introduces no provider or billing changes.
 
 ## Verification and rollout
 
-Local verification uses the Portal tests with isolated PostgreSQL and identity fixtures. Apply migrations 014 through 016 through the existing migration workflow before deploying the updated assets and server. Configure the ingest secret only when connecting an authorised Make scenario. Check one authorised workspace end to end before delivering live reports. Existing provider quotas, capture availability and live scenario behaviour are outside the local test environment.
+Local verification uses the Portal tests with isolated PostgreSQL and identity fixtures. Apply migrations through 024 through the existing migration workflow before deploying the updated assets and server. Configure the ingest secret only when connecting an authorised Make scenario. Check one authorised workspace end to end before delivering live reports. Existing provider quotas, capture availability and live scenario behaviour are outside the local test environment.
 
 ## Dedicated audit hostname
 
-The current origin can serve both the Portal and share links. To add a dedicated audit subdomain later, route the hostname to the same Cloudflare Worker with TLS and set the public `AUDIT_PUBLIC_ORIGIN` Worker variable to its bare HTTPS origin. New links use that origin. Existing share URLs on the Portal origin continue to work. The Worker allows only share pages, the share session and image APIs, and viewer assets on the dedicated origin. Portal authentication, workspace pages, agency review and Make intake stay on the existing origin. The share cookie is host-only, so opening a link on the dedicated origin establishes its own session.
+The current origin can serve both the Portal and share links. To add a dedicated audit subdomain later, route the hostname to the same Cloudflare Worker with TLS and set the public `AUDIT_PUBLIC_ORIGIN` Worker variable to its bare HTTPS origin. New links use that origin. Existing share URLs on the Portal origin continue to work. The Worker allows only share pages, the share session, screenshot and Pro enquiry APIs, and viewer assets on the dedicated origin. Portal authentication, workspace pages, agency review and Make intake stay on the existing origin. The share cookie is host-only, so opening a link on the dedicated origin establishes its own session.
 
 The frontend uses self-hosted Instrument Serif under the SIL Open Font License. See [font licence](instrument-serif-OFL.txt).
+
+## Metric interpretation
+
+- V4 category scores are out of 100. An editorial category needs at least two assessed criteria. Its score is the mean grade multiplied by 25. Mobile Lighthouse contributes 10% and the overall score is weighted across available categories. V4 report bands are strong from 85, good from 70, opportunity from 50 and priority review below 50. Grades 3–4 are green, grade 2 amber, grades 0–1 red and N/A neutral. Coverage reports the count out of 20 and the sum of included category weights.
+- Lighthouse categories use 90–100 green, 50–89 amber and 0–49 red. Provider fractions are converted once for display. Lighthouse measurements here describe a controlled lab run. [Lighthouse scoring](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring)
+- General experience benchmarks mark LCP up to 2.5 s good and above 4 s poor, FCP up to 1.8 s good and above 3 s poor, and CLS up to 0.10 good and above 0.25 poor. In-between values are amber. [Web Vitals](https://web.dev/articles/vitals) · [FCP](https://web.dev/articles/fcp)
+- Lab TBT uses good/poor cut-offs of 200/600 ms on mobile and 150/350 ms on desktop. Speed Index uses 3.4/5.8 s on mobile and 1.3/2.3 s on desktop. The poor result starts above the second threshold. Historical TTI retains its duration with a neutral label. [TBT](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time) · [Speed Index](https://developer.chrome.com/docs/lighthouse/performance/speed-index)
+- Crawly authority and spam scores use 0–100. Authority uses Crawly's five published bands starting at 0, 10, 30, 50 and 70. Spam uses the provider's risk label when supplied, with green for low, amber for medium and red for high. Historical scores without a risk label are shown neutrally. PageRank and harmonic ranks are ordinal signals. [Authority bands](https://www.getcrawly.com/tools/domain-authority-checker) · [Crawly API](https://www.getcrawly.com/api)
+
+## Make handoff for referring domains
+
+Keep production wrapper **10262767**, generator **10266476**, the current claims, callback, report version and delivery validation. Use the existing outputs from Crawly modules **10** (backlinks) and **9** (spam). The most recent retained successful execution inspected on 3 December 2026 returned 11 links from 11 domains, authority 18, and spam 4 with risk “Very Low”. The rows contained source-domain names, counts, harmonic rank, categorical domain rating and suspicious/toxic flags. They lacked source-page URLs and PageRank rank. The provider's public API examples show a different response structure. Confirm the response variant before switching endpoints.
+
+In the report assembly step, map these captured provider outputs directly to `report.measured_evidence.offpage`. Apply it after Gemini and before module 25 serializes the final JSON for the module 22 delivery callback. Keep the structured records out of the Gemini prompt and response.
+
+| Portal field | Actual Make module output | Type and mapping |
+| --- | --- | --- |
+| `total_links`, `referring_domains` | `10.data.total_links`, `10.data.referring_domains` | Non-negative safe integers or null. Preserve zero. |
+| `authority_score` | `10.data.authority_score` | Number 0–100 or null. Reuse module 10 without calling the separate authority endpoint. |
+| `spam_score`, `spam_risk` | `9.data.spam_score`, `9.data.risk` | Number 0–100 or null. Risk is an optional string of up to 80 characters. |
+| `http_status` | `10.statusCode` | HTTP status integer or null. An available off-page packet requires a 2xx result. |
+| `backlink_records` | `10.data.backlinks.rows` | Optional array of up to 100 distinct records. Keep `domains` as an empty array for the existing legacy field when using structured records. |
+| `source_domain` | Row `source_domain` | Required lowercased DNS hostname, up to 253 characters. |
+| `link_count`, `harmonic_rank` | Row `link_count`, `harmonic_rank` | Optional non-negative safe integers or null. |
+| `quality_rating` | Row `domain_rating` | Optional string of up to 80 characters. The observed response supplies categorical labels such as “High” and “Low”. |
+| `is_suspicious`, `is_toxic` | Row fields of the same name | Optional booleans. |
+| `pagerank_rank`, `domain_rating`, `source_url` | Supply only when actually present in a provider response | Optional ordinal integer, numeric 0–100 rating, and absolute HTTP(S) source-page URL respectively. The URL must match the reported source hostname, ignoring a leading `www.`, with no URL credentials or fragment. Omit unknown properties. |
+
+Keep the measured website URL, ISO timestamp, availability and coverage note. If module 10 fails, preserve the existing unavailable handling with null measurements and empty domain data. If only module 9 fails, preserve the available backlink packet and send null for spam score. Deduplicate by source URL or by domain for domain-level rows. The Portal ranks by provider quality, numeric authority when available, ascending PageRank and harmonic rank, descending link count, then alphabetically. Keep legitimate rows for the extended research. Production reports assembled before this mapping may have aggregate scores and no domain detail.
+
+Valid example of the off-page object with illustrative domains and measurements:
+
+```json
+{
+  "url": "https://example.com/",
+  "measured_at": "2026-12-03T08:20:44Z",
+  "status": "available",
+  "coverage": "Crawly independent index, current sample of referring domains.",
+  "http_status": 200,
+  "total_links": 21,
+  "referring_domains": 4,
+  "authority_score": 18,
+  "spam_score": 4,
+  "spam_risk": "Very Low",
+  "domains": [],
+  "backlink_records": [
+    {"source_domain":"first.example","link_count":9,"quality_rating":"High","harmonic_rank":15},
+    {"source_domain":"second.example","link_count":5,"quality_rating":"Medium","harmonic_rank":120},
+    {"source_domain":"third.example","link_count":4,"quality_rating":"Low","harmonic_rank":510},
+    {"source_domain":"fourth.example","link_count":3,"quality_rating":"Low","harmonic_rank":620}
+  ]
+}
+```
+
+Full records stay with the authorised draft, revision history and published snapshot. Free reports receive up to three real rows plus a locked preview count capped at five. The preview uses placeholders. Agency reviewers can access the complete data in **Correct measured data**. Additional paid research is commissioned through the enquiry process.
+
+## Pro audit enquiries
+
+**Request a Pro Audit** in Backlinks and Your Next Steps opens the same form. The report supplies the business and website. The viewer supplies contact details, objectives, optional focus and message, and consent. Signed-out viewers can submit with a valid private report session. Workspace viewers use their existing report access. Submissions are linked to the exact published revision, use route and per-audit rate limits, and deduplicate by audit and normalized email. The report never supplies the original requester's personal details to the share viewer.
+
+**Agency Audit Desk → Pro audit enquiries** lists received submissions and links to the associated published revision. Agency staff can edit private notes and manage New, Contacted, In discussion, Accepted, Completed and Closed stages. The queue and original audit review show the enquiry count. This workflow stores enquiries in the Portal and uses the existing agency access model.
+
+A future payment workflow can attach a server-created Stripe Checkout session to an accepted enquiry ID. A verified, idempotent webhook should record payment and control fulfilment separately from the enquiry lifecycle. The current workflow has no payment, automatic entitlement, CRM outreach or automatic notification.

@@ -350,7 +350,7 @@ export function auditList(ctx,agency) {
       '/orgs/'+encodeURIComponent(ctx.org.id)+'/audits/'+(row.linked?'linked/':'')+id;
     const status=(!agency||row.status==='approved'&&row.org_id!==result.prospectOrgId)?'Approved':
       row.status==='approved'?'Approved · awaiting send':row.status==='pending_evidence'?'Pending evidence':states[row.status];
-    return '<tr><th scope="row">'+e(row.name)+(agency&&row.email?'<small>'+e(row.email)+'</small>':'')+'</th>'+
+    return '<tr><th scope="row">'+e(row.name)+(agency&&row.email?'<small>'+e(row.email)+'</small>':'')+(agency&&row.proRequests?'<small>'+e(row.proRequests)+' Pro '+(row.proRequests===1?'enquiry':'enquiries')+'</small>':'')+'</th>'+
       (agency?'<td>'+e(row.website_url||'—')+'</td>':'')+'<td>'+badge(status||'Unavailable',row.status==='failed'?'red':row.status==='sent'?'green':'muted')+
       '</td><td>'+e(new Date(row.updated_at).toLocaleDateString('en-AU',{timeZone:ctx.org.timezone}))+
       '</td><td><a class="text-button" href="'+e(href)+'">'+(agency?'Open review':'Open report')+icon('arrow',14)+'</a></td></tr>';
@@ -367,7 +367,8 @@ export function auditList(ctx,agency) {
   return page(title,agency?'Review audit requests, reports and customer delivery.':'Approved audit reports for '+ctx.org.name+'.',
     panel(agency?'Audit queue':'Workspace reports','',search+(loading?'<p class="crm-note" role="status">Loading audits…</p>':
       error?'<p class="crm-note" role="alert">'+e(error)+'</p>':rows?table+pagination:empty('No matching audits',
-        agency?'Adjust the search or status filter.':'Approved reports will appear here when available.','overview')),button('Refresh','audit-refresh')));
+        agency?'Adjust the search or status filter.':'Approved reports will appear here when available.','overview')),button('Refresh','audit-refresh')),
+    agency?'<a class="button" href="/agency/audits/pro">Pro audit enquiries</a>':'');
 }
 export const googleSetup = {
   ga4:'Ask the property administrator to grant your Google account Viewer access. Use the property already receiving this website’s traffic. For a new site, create a GA4 property and install its tag once.',

@@ -42,7 +42,7 @@ export function band(score) {
 export function roadmap(report) {
   const items = report.strategy.roadmap;
   const lcp = report.measured_evidence.mobile?.lcp_ms;
-  if (!(lcp > 4000)) return items;
+  if (report.strategy.show_lcp_advice === false || !(lcp > 4000)) return items;
   return [{
     id: 'mobile-lcp-investigation', priority: 'Now', effort: 'Investigation',
     title: 'Diagnose the mobile loading bottleneck',
@@ -66,3 +66,20 @@ export function captureKeys(report) {
   return Object.keys(viewNames).filter(key => imageSource(report, key) && report.strategy.screenshot_reviews[key]
     && (!['service', 'contact'].includes(key) || report.scope[key + '_distinct']));
 }
+
+export function referringDomains(offpage) {
+  if (!offpage) return [];
+  const records = offpage.backlink_records?.length
+    ? offpage.backlink_records
+    : [...new Set(offpage.domains ?? [])].map(source_domain => ({ source_domain }));
+  const quality = {high:3,medium:2,low:1};
+  return [...records].sort((a, b) =>
+    (quality[b.quality_rating?.toLowerCase()] ?? 0) - (quality[a.quality_rating?.toLowerCase()] ?? 0) ||
+    (b.domain_rating ?? -1) - (a.domain_rating ?? -1) ||
+    (a.pagerank_rank ?? Infinity) - (b.pagerank_rank ?? Infinity) ||
+    (a.harmonic_rank ?? Infinity) - (b.harmonic_rank ?? Infinity) ||
+    (b.link_count ?? -1) - (a.link_count ?? -1) ||
+    a.source_domain.localeCompare(b.source_domain));
+}
+
+export const gradeLabels = ['Severe failure', 'Major weakness', 'Partial execution', 'Strong execution', 'Exceptional execution'];

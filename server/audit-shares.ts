@@ -1,3 +1,4 @@
+import { proRateLimit, submitPro } from './audit-pro.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -32,7 +33,7 @@ export function auditShareRoutes(app:FastifyInstance,pool:Database,env:Config,ac
     });
   }
   async function approved(db:Transaction,org:string,id:string,lock=false) {
-    const {rows:[row]}=await db.query('select revision from quack.website_audit_snapshots where org_id=$1 and id=$2',[org,id]);
+    const {rows:[row]}=await db.query('select revision from quack.website_audit_snapshots where org_id=$1 and id=$2 order by revision desc limit 1',[org,id]);
     if (!row) throw missing();
     if (lock) await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[org+'/'+id]);
     return row.revision as number;
@@ -92,6 +93,12 @@ export function auditShareRoutes(app:FastifyInstance,pool:Database,env:Config,ac
     const {share}=shareParams.parse(request.params);
     const row=await read(share,proof(request.cookies[cookie]));
     return {report:clientReport(row.payload,publicPath+share,row.revision),revision:row.revision};
+  });
+  app.post(publicPath+':share/pro-request',proRateLimit,async (request,reply) => {
+    reply.headers(shareCache);
+    const {share}=shareParams.parse(request.params);
+    const hash=proof(request.cookies[cookie]);
+    return transaction(pool,db => submitPro(db,'shared',share,null,hash,request.body));
   });
   app.get(publicPath+':share/images/:view',async (request,reply) => {
     reply.headers(shareCache);

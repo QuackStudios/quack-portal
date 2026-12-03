@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { startEvidenceProxy } from './audit-evidence-proxy.mjs';
 
 export function launchEvidenceBrowser(proxyUrl) {
-  const executablePath = process.env.PLAYWRIGHT_BROWSER;
+  const executablePath = process.env.PLAYWRIGHT_BROWSER === 'bundled' ? undefined : process.env.PLAYWRIGHT_BROWSER;
   return chromium.launch({executablePath, chromiumSandbox:true, proxy:{server:proxyUrl},
     args:['--proxy-bypass-list=<-loopback>','--disable-quic',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp']});

@@ -143,6 +143,7 @@ function render(focus = false) {
 }
 async function renderAuditReview([org,id]) {
   const host=document.querySelector('#audit-embedded');
+  host.dataset.auditEditorHost='';
   const shadow=host.attachShadow({mode:'open'});
   const style=Object.assign(document.createElement('link'),{rel:'stylesheet',href:'/audit.css'});
   const view=document.createElement('div');
@@ -1189,7 +1190,12 @@ async function submitPortal(kind,form,get) {
   flash('Saved.');
   return true;
 }
-window.addEventListener('hashchange',()=> {
+window.addEventListener('hashchange',event=> {
+  const editor = document.querySelector('[data-audit-editor-host]')?.shadowRoot?.querySelector('[data-audit-dirty="true"]');
+  if (editor && !window.confirm('Leave the audit and discard unsaved edits?')) {
+    history.replaceState(null,'',event.oldURL);
+    return;
+  }
   state.mobile=false;
   const hash=location.hash;
   const parameters=new URLSearchParams(hash.slice(1));

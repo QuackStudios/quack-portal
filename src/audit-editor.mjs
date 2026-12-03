@@ -18,7 +18,7 @@ function resized(box, corner, point) {
     [y]: y === 'y0' ? clamp(point.y, 0, box.y1 - 1) : clamp(point.y, box.y0 + 1) };
 }
 
-export function mountEditor(root, report, update, announce) {
+export function mountEditor(root, report, update, announce, editors) {
   const keys = captureKeys(report);
   if (!keys.length) {
     root.append(p('There are no captures to annotate. You can still review the written and measured evidence.'));
@@ -26,8 +26,10 @@ export function mountEditor(root, report, update, announce) {
   }
   let key = keys[0];
   let findingId = '';
+  let boxId = '';
   let zoom = 0;
   let pan = false;
+  let forceDraw = false;
   let gesture;
   const images = new Map();
   let previousViewport;
@@ -41,35 +43,51 @@ export function mountEditor(root, report, update, announce) {
   const area = el('div', 'review-grid');
   root.append(nav, area);
   const findings = () => report.strategy.screenshot_reviews[key].findings ?? [];
-  const selectedBox = () => boxes.find(box => box.image_id === key && box.finding_id === findingId);
-  function assign(imageId, id, next) {
-    const index = boxes.findIndex(box => box.image_id === imageId && box.finding_id === id);
-    if (index >= 0) boxes.splice(index, 1);
-    if (next) boxes.push(next);
+  for (const box of boxes) box.id ??= 'box-' + crypto.randomUUID();
+  const selectedBox = () => boxes.find(box => box.id === boxId);
+  function assign(id, next) {
+    const index = boxes.findIndex(box => box.id === id);
+    if (index >= 0) {
+      if (next) boxes[index] = next;
+      else boxes.splice(index,1);
+    } else if (next) boxes.push(next);
     update();
   }
-  function apply(next) {
-    const previous = selectedBox();
-    const value = next && { ...next, image_id: key, finding_id: findingId, image_hash: report.images[key].sha256, verification: 'verified' };
-    undo.push({ key, id: findingId, previous, value });
+  function apply(next, create = false) {
+    const previous = create ? null : selectedBox();
+    if (!previous && next && boxes.length >= 240) {
+      announce('This report has reached its limit of 240 annotations.',true);
+      return;
+    }
+    const id = previous?.id ?? 'box-' + crypto.randomUUID();
+    const value = next && { ...previous, ...next, id, image_id: key, finding_id: findingId, image_hash: report.images[key].sha256, verification: 'verified' };
+    undo.push({ key, id, previous, value });
     redo.length = 0;
-    assign(key, findingId, value);
-    announce(value ? 'Box updated in this draft. Save changes to keep it.' : 'Box removed. The written finding is still included.');
+    assign(id,value);
+    boxId = value ? id : '';
+    announce(value ? 'Annotation updated. Save the draft to keep it.' : 'Annotation removed.');
   }
   function replay(from, to, direction) {
     const item = from.pop();
     if (!item) return;
+    const value = item[direction];
+    if (value && !report.strategy.screenshot_reviews[item.key].findings.some(finding => finding.id === value.finding_id && finding.target_type !== 'whole_viewport')) {
+      announce('Restore the original finding before restoring this annotation.',true);
+      return;
+    }
     to.push(item);
     key = item.key;
-    findingId = item.id;
-    assign(key, findingId, item[direction]);
+    findingId = (value ?? item.previous ?? item.value).finding_id;
+    boxId = value ? item.id : '';
+    assign(item.id,value);
     render(document.activeElement?.dataset.command);
-    announce(direction === 'previous' ? 'Last box edit undone.' : 'Box edit restored.');
+    announce(direction === 'previous' ? 'Last annotation edit undone.' : 'Annotation edit restored.');
   }
   for (const view of keys) {
     const tab = button(viewNames[view], 'quiet', () => {
       key = view;
       findingId = '';
+      boxId = '';
       zoom = 0;
       render();
     });
@@ -97,6 +115,7 @@ export function mountEditor(root, report, update, announce) {
       ? [previousViewport.scrollLeft, previousViewport.scrollTop] : null;
     const stage = add(el('div', 'image-stage editor-stage'), image);
     stage.dataset.draw = String(Boolean(findingId) && !pan);
+    stage.dataset.forceDraw = String(forceDraw);
     stage.dataset.pan = String(pan);
     const viewport = add(el('div', 'editor-viewport'), stage);
     const width = zoom || (key === 'mobile' ? Math.min(400, capture.width) : null);
@@ -126,6 +145,11 @@ export function mountEditor(root, report, update, announce) {
     command('in', 'Zoom in', () => setZoom('in', 1.25));
     command('original', 'Actual size', () => setZoom('original', 1));
     command('pan', pan ? 'Draw & edit' : 'Pan screenshot', () => { pan = !pan; render('pan'); });
+    command('draw',forceDraw ? 'Cancel drawing' : 'Draw new box', () => {
+      forceDraw = !forceDraw;
+      pan = false;
+      render('draw');
+    },!findingId);
     command('undo', 'Undo', () => replay(undo, redo, 'previous'), !undo.length);
     command('redo', 'Redo', () => replay(redo, undo, 'value'), !redo.length);
 
@@ -136,7 +160,11 @@ export function mountEditor(root, report, update, announce) {
       select.append(option);
     }
     select.value = findingId;
-    select.onchange = () => { findingId = select.value; render('finding'); };
+    select.onchange = () => {
+      findingId = select.value;
+      if (selectedBox()) apply(selectedBox());
+      render('finding');
+    };
     select.dataset.command = 'finding';
     const side = el('aside', 'editor-side');
     const point = event => {
@@ -147,6 +175,34 @@ export function mountEditor(root, report, update, announce) {
     const overlay = el('div', 'editor-overlay');
     const current = options.find(finding => finding.id === findingId);
     const editor = add(el('fieldset'), el('legend', '', 'Screenshot callout'));
+    const boxPicker = el('select');
+    boxPicker.dataset.command = 'box-picker';
+    boxPicker.append(el('option','','Draw a new annotation'));
+    boxPicker.firstChild.value = '';
+    const viewBoxes = boxes.filter(box => box.image_id === key);
+    viewBoxes.forEach((box,index) => {
+      const option = el('option','',box.label || 'Annotation ' + (index+1));
+      option.value = box.id;
+      boxPicker.append(option);
+    });
+    boxPicker.value = boxId;
+    boxPicker.onchange = () => {
+      boxId = boxPicker.value;
+      if (selectedBox()) findingId = selectedBox().finding_id;
+      render('box-picker');
+    };
+    const nextFinding = button('Add finding','quiet',() => {
+      const finding = editors.createFinding(key);
+      review.findings.push(finding);
+      findingId = finding.id;
+      boxId = '';
+      editors.refreshFindings();
+      update();
+      render();
+      const edit = area.querySelector('.annotation-finding');
+      edit.open = true;
+      edit.querySelector('textarea').focus();
+    });
     if (current) {
       editor.append(h(current.label), p(current.observation),
         add(el('div', 'detail'), h('Recommended next step'), p(current.recommendation)));
@@ -188,20 +244,36 @@ export function mountEditor(root, report, update, announce) {
       const remove = button('Remove box', 'quiet', () => { apply(null); render('finding'); });
       remove.disabled = !selectedBox();
       const centre = button('Add centred box', 'quiet', () => {
-        apply({ x0: 300, y0: 350, x1: 700, y1: 650 });
+        apply({ x0: 300, y0: 350, x1: 700, y1: 650 },true);
         render('box');
       });
-      editor.append(geometry, add(el('div', 'controls'), applyCoords, remove, ...(!selectedBox() ? [centre] : [])), coordStatus);
+      if (selectedBox()) {
+        const label = el('input');
+        label.maxLength = 80;
+        label.value = selectedBox().label ?? '';
+        label.onchange = () => {
+          const next = {...selectedBox(),label:label.value.trim() || undefined};
+          apply(next);
+          render('label');
+        };
+        label.dataset.command = 'label';
+        editor.append(add(el('label','form-label'),'Annotation label',label));
+      }
+      editor.append(geometry, add(el('div', 'controls'), applyCoords, remove, centre), coordStatus);
+      if (editors) {
+        const edit = add(el('details','scope-details annotation-finding'),el('summary','','Edit finding'),editors.findingEditor(current));
+        editor.append(edit);
+      }
     } else editor.append(p('This capture has no element or region findings. Its written review remains available.'));
-    side.append(editor, add(el('details', 'scope-details'), el('summary', '', 'Screenshot review'),
+    side.append(...(editors ? [nextFinding] : []),editor, add(el('details', 'scope-details'), el('summary', '', 'Screenshot review'),
       h('Observation'), p(review.observation), h('Significance'), p(review.significance), h('Recommended action'), p(review.action),
       ...findings().filter(finding => finding.target_type === 'whole_viewport').map(finding => add(el('div', 'detail'), h(finding.label), p(finding.observation), p(finding.recommendation)))));
     stage.append(overlay);
     function draw(preview) {
       overlay.replaceChildren();
-      for (const box of boxes.filter(item => item.image_id === key && item.finding_id !== findingId)) {
+      for (const box of boxes.filter(item => item.image_id === key && item.id !== boxId)) {
         const ghost = place(el('div', 'editor-box'), box);
-        ghost.dataset.other = box.finding_id;
+        ghost.dataset.other = box.id;
         ghost.style.opacity = '.52';
         ghost.title = options.find(finding => finding.id === box.finding_id)?.label ?? '';
         overlay.append(ghost);
@@ -236,14 +308,15 @@ export function mountEditor(root, report, update, announce) {
     stage.addEventListener('pointerdown', event => {
       if (pan || !findingId || event.button !== 0 || !image.complete || !image.naturalWidth || gesture) return;
       const other = event.target.dataset.other;
-      if (other) {
-        findingId = other;
+      if (other && !forceDraw) {
+        boxId = other;
+        findingId = selectedBox().finding_id;
         render('box');
         return;
       }
       const start = point(event);
       gesture = { start, id: event.pointerId, corner: event.target.dataset.corner,
-        original: selectedBox(), mode: event.target.dataset.corner ? 'size' : event.target.classList.contains('editor-box') ? 'move' : 'draw' };
+        original: selectedBox(), mode: forceDraw ? 'draw' : event.target.dataset.corner ? 'size' : event.target.classList.contains('editor-box') ? 'move' : 'draw' };
       stage.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
@@ -265,9 +338,11 @@ export function mountEditor(root, report, update, announce) {
     stage.addEventListener('pointerup', event => {
       if (gesture?.id !== event.pointerId) return;
       const result = position(event);
+      const creating = gesture.mode === 'draw';
       gesture = undefined;
-      if (validRectangle(result) && ['x0', 'y0', 'x1', 'y1'].some(edge => result[edge] !== selectedBox()?.[edge])) {
-        apply(result);
+      if (validRectangle(result) && (creating || ['x0', 'y0', 'x1', 'y1'].some(edge => result[edge] !== selectedBox()?.[edge]))) {
+        forceDraw = false;
+        apply(result,creating);
         render();
       } else draw();
     });
@@ -277,7 +352,7 @@ export function mountEditor(root, report, update, announce) {
     draw();
     area.replaceChildren(add(el('div'), meta('Drag on the screenshot to draw. Drag the box to move it or use a corner to resize. Use pixel fields for precise placement.'),
       ...(current ? [add(el('label', 'form-label finding-select'), 'Finding', select)] : []),
-      toolbar, viewport, add(el('div', 'editor-caption'), meta(review.url), meta(capture.width + ' × ' + capture.height + ' px'))), side);
+      add(el('label','form-label finding-select'),'Annotation',boxPicker),toolbar, viewport, add(el('div', 'editor-caption'), meta(review.url), meta(capture.width + ' × ' + capture.height + ' px'))), side);
     [previousViewport, renderedKey, renderedZoom] = [viewport, key, zoom];
     if (scroll) [viewport.scrollLeft, viewport.scrollTop] = scroll;
     if (refocus) (area.querySelector('[data-command="' + refocus + '"]:not(:disabled)') ?? viewport).focus({ preventScroll: true });

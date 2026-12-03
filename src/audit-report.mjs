@@ -1,4 +1,6 @@
-import { band, captureKeys, imageSource, percent, roadmap, scoreReport, validRectangle, viewNames } from './audit-model.mjs';
+import { authorityBand, indexScore, labMetrics, labValue, lighthouseCategories, lighthouseScore, spamBand } from './audit-metrics.mjs';
+import { proDialog } from './audit-pro.mjs';
+import { band, captureKeys, gradeLabels, imageSource, referringDomains, roadmap, scoreReport, validRectangle, viewNames } from './audit-model.mjs';
 import { add, button, el, frame, h, link, meta, p, place, title } from './audit-dom.mjs';
 
 const chapters = [
@@ -50,12 +52,13 @@ function executive(report, scores) {
   const feature = add(el('div', 'score-feature'), meta('Weighted experience score'),
     add(el('div', 'score-big ' + tone, format(overall)), ...(overall === null ? [] : [el('small', '', ' / 100')])),
     el('strong', 'score-band ' + tone, status), p(report.strategy.executive_summary),
+    ...(report.strategy.overall_assessment ? [detail('Overall assessment',report.strategy.overall_assessment)] : []),
     meta((provisional ? 'Provisional · ' : '') + count + '/20 checks assessed · ' + weight + '% of weighting assessed'));
   const ledger = add(el('div', 'ledger'), h('Six dimensions'));
   for (const category of categories) {
     const row = add(el('div', 'score-row'), add(el('div'), el('strong', '', category.name),
       meta(category.weight + '% weight · ' + (category.count === undefined ? 'Mobile Lighthouse' : category.count + '/4 checks'))),
-      el('span', 'score-value ' + band(category.score)[1], format(category.score)));
+      el('span', 'score-value ' + band(category.score)[1], category.score === null ? 'N/A' : category.score + '/100'));
     if (category.score !== null) {
       const fill = el('span', band(category.score)[1]);
       fill.style.width = category.score + '%';
@@ -77,12 +80,15 @@ function scoring(report, scores) {
   });
   const sections = scores.categories.filter(category => category.checks).map(category => {
     const section = add(el('details'), add(el('summary'), el('span', '', category.name),
-      meta(category.weight + '% weight · ' + category.count + '/4 assessed'), el('strong', '', format(category.score))));
+      meta(category.weight + '% weight · ' + category.count + '/4 assessed'), el('strong', 'score-value ' + band(category.score)[1],category.score === null ? 'N/A' : category.score + '/100')));
     for (const [key, label] of category.checks) {
       const item = report.strategy.rubric[category.key][key];
       section.append(add(el('div', 'criterion'), add(el('div'), h(label), p(item.evidence),
+        ...(item.observation ? [p(item.observation)] : []),
+        ...(item.quotes ?? []).map(quote => el('blockquote','',quote.text)),
         ...(item.evidence_ids?.length ? [meta('Evidence · ' + item.evidence_ids.join(', '))] : [])),
-        el('strong', 'grade', item.score === null ? 'N/A' : item.score + '/4')));
+        el('strong', 'grade ' + (item.score === null ? 'neutral' : item.score >= 3 ? 'good' : item.score === 2 ? 'opportunity' : 'priority'),
+          item.score === null ? 'N/A' : item.score + '/4 · ' + gradeLabels[item.score])));
     }
     section.addEventListener('toggle', () => updateButton());
     return section;
@@ -129,13 +135,13 @@ function visual(report, keyFromUrl, updateView) {
       && (report.fixture ? ['manual_demo', 'verified'].includes(item.verification)
         : item.verification === 'verified' && item.image_hash === report.images[selected].sha256));
     const findings = review.findings ?? annotations.map((box, index) => ({ ...box, id: 'demo-' + index }));
-    const boxIndex = finding => annotations.findIndex(box => box.finding_id === finding.id || (report.fixture && box.label === finding.label));
+    const boxIndexes = finding => annotations.flatMap((box,index) => box.finding_id === finding.id || (report.fixture && box.label === finding.label) ? [index] : []);
     const overlays = [];
     const entries = [];
     function choose(index) {
       active = index;
       for (const [i, overlay] of overlays) overlay.setAttribute('aria-pressed', String(i === index));
-      entries.forEach((entry, i) => entry.classList.toggle('selected', i === index));
+      entries.forEach(entry => entry.classList.toggle('selected', entries[index] === entry));
     }
     function stage(isZoom = false) {
       const image = add(el('div', 'image-stage' + (selected === 'mobile' ? ' portrait' : '')), screenshot(report, selected));
@@ -172,9 +178,10 @@ function visual(report, keyFromUrl, updateView) {
     const writing = add(el('div', 'evidence-writing'), detail('What we observed', review.observation),
       detail('Why it matters', review.significance), detail('Recommended next step', review.action));
     for (const finding of findings) {
-      const index = boxIndex(finding);
+      const indexes = boxIndexes(finding);
+      const [index = -1] = indexes;
       const entry = add(el('article', 'finding'), index >= 0
-        ? button(String(index + 1) + ' · ' + finding.label, 'finding-button', () => {
+        ? button(indexes.map(i => i+1).join(', ') + ' · ' + finding.label, 'finding-button', () => {
           showBoxes = true;
           overlays.forEach(([, control]) => control.hidden = false);
           const toggle = tools.querySelector('button');
@@ -185,7 +192,7 @@ function visual(report, keyFromUrl, updateView) {
         p(finding.recommendation), ...(finding.rationale ? [meta(finding.rationale)] : []),
         ...(finding.validation ? [detail('How to validate', finding.validation)] : []),
         ...(finding.limitation ? [meta(finding.limitation)] : []));
-      if (index >= 0) entries[index] = entry;
+      indexes.forEach(i => { entries[i] = entry; });
       writing.append(entry);
     }
     contents.replaceChildren(add(el('div', 'evidence-grid'), screen, writing));
@@ -206,8 +213,8 @@ function visual(report, keyFromUrl, updateView) {
       printStage.append(mark);
     });
     const printFindings = (review.findings ?? boxes).map(item => {
-      const index = boxes.findIndex(box => item.id ? box.finding_id === item.id : box.label === item.label);
-      return add(el('div', 'detail'), h((index >= 0 ? (index + 1) + ' · ' : '') + item.label),
+      const indexes = boxes.flatMap((box,index) => (item.id ? box.finding_id === item.id : box.label === item.label) ? [index+1] : []);
+      return add(el('div', 'detail'), h((indexes.length ? indexes.join(', ') + ' · ' : '') + item.label),
         p(item.observation), ...(item.significance ? [p(item.significance)] : []), p(item.recommendation),
         ...(item.validation ? [detail('How to validate', item.validation)] : []));
     });
@@ -277,62 +284,99 @@ function strategy(report) {
     for (const step of report.marketing.journey.split(' → ')) steps.append(el('li', '', step));
     result.append(add(el('section', 'journey-block'), h('Customer decision journey'), steps));
   }
+  const commentary = report.strategy.commentary ?? {};
+  for (const [key,label] of [['branding','Branding'],['messaging','Messaging'],['conversion','Conversion and lead generation']]) {
+    if (commentary[key]) result.append(detail(label,commentary[key]));
+  }
   return result;
 }
 
-function technicalPreview(explore) {
-  const specimen = el('div', 'technical-specimen');
-  specimen.setAttribute('aria-hidden', 'true');
-  for (const className of ['specimen-short', 'specimen-medium', 'specimen-long', 'specimen-medium', 'specimen-short']) {
-    specimen.append(add(el('div', 'specimen-row'), el('span', className), el('span'), el('span')));
-  }
-  const sections = [
-    ['Backlink quality & sources', 'Find which sites link to you, assess their relevance, and compare where competitors earn links.'],
-    ['Technical SEO deep dive', 'Check which pages search engines can find, review metadata and internal links, and investigate loading bottlenecks.']
-  ];
-  const previewTitle = el('h2', '', 'Beyond the score.');
-  previewTitle.tabIndex = -1;
-  return add(el('section', 'technical-preview premium-surface'), specimen,
-    add(el('div', 'technical-glass'), meta('Paid audit · Research preview'),
-      previewTitle,
-      add(el('div', 'technical-deliverables'), ...sections.map(([label, text]) => detail(label, text))),
-      buttons(button('Explore the comprehensive audit', 'premium-button', explore)),
-      meta('Research is commissioned with the comprehensive audit. Coverage depends on the site and available sources.')));
+function metricCell(metric) {
+  return add(el('div','metric-value ' + metric.tone),el('strong','',metric.value),el('small','',metric.status));
 }
 
-function technical(report, explore) {
-  const { mobile, desktop, offpage } = report.measured_evidence;
-  const row = (tag, ...values) => add(el('tr'), ...values.map(value => el(tag, '', format(value))));
-  const seconds = value => value == null ? null : (value / 1000).toFixed(2) + ' s';
-  const panel = (label, data) => add(el('section', 'technical-panel'), h(label),
-    meta(data?.status ? 'PageSpeed · ' + data.status : 'Historical homepage lab snapshot'),
-    ...(data?.url ? [meta(data.url + ' · ' + data.measured_at)] : []));
-  const performance = add(el('section', 'technical-panel'), h('Lighthouse scores'),
-    add(el('table'), add(el('thead'), row('th', 'Category', 'Mobile', 'Desktop')), add(el('tbody'),
-      ...Object.entries({ performance: 'Performance', accessibility: 'Accessibility', best_practices: 'Best practices', seo: 'SEO' })
-        .map(([key, label]) => row('td', label, percent(mobile?.[key]), percent(desktop?.[key]))))));
-  for (const [label, data] of [['Mobile lab metrics', mobile], ['Desktop lab metrics', desktop]]) {
-    performance.append(add(panel(label, data), add(el('dl', 'metric-list'), readout(seconds(data?.lcp_ms), 'LCP'),
-      readout(seconds(data?.fcp_ms), 'FCP'), readout(data?.tbt_ms == null ? null : Math.round(data.tbt_ms) + ' ms', 'TBT'),
-      readout(data?.cls, 'CLS'))));
-  }
-  const visibility = add(el('section', 'technical-panel'), h('Off-page visibility'), meta('Crawly independent index'),
-    ...(offpage?.status ? [meta(offpage.status + ' · ' + offpage.measured_at)] : []),
-    add(el('dl', 'metric-list'), readout(offpage?.total_links, 'Indexed backlinks'), readout(offpage?.referring_domains, 'Referring domains'),
-      readout(offpage?.authority_score, 'Authority heuristic'), readout(offpage?.spam_score, 'Spam heuristic')));
-  if (offpage?.coverage) visibility.append(p(offpage.coverage));
-  if (offpage?.total_links === 0) visibility.append(p('This lookup returned zero indexed links. Crawly’s index covers a subset of the web.'));
-  if (offpage?.domains?.length) visibility.append(h('Returned referring domains'),
-    add(el('ul'), ...offpage.domains.slice(0, 5).map(domain => el('li', '', domain))));
-  const preview = technicalPreview(explore);
-  const header = heading('A healthier foundation.', 'Lab measurements and search diagnostics from the pages in scope.');
-  header.append(button('Jump to the paid research preview', 'report-jump', () => preview.querySelector('h2').focus()));
-  return add(el('div'), header,
-    add(el('div', 'technical-grid'), performance, add(el('div', 'technical-sidebar'), preview, visibility)),
-    add(el('aside', 'note'), p('Lighthouse measures lab conditions. Field performance and accessibility compliance require separate evidence. Mobile lab LCP above 4 seconds warrants investigation.')));
+function metricRow(label,description,mobile,desktop) {
+  const definition = add(el('th'),el('strong','',label),p(description));
+  definition.scope = 'row';
+  return add(el('tr'),definition,add(el('td'),metricCell(mobile)),add(el('td'),metricCell(desktop)));
 }
 
-function comprehensiveAudit(report) {
+function backlinkPanel(offpage, openPro) {
+  const count = value => Number.isSafeInteger(value) ? new Intl.NumberFormat('en-AU').format(value) : null;
+  const scored = (value,label,band) => {
+    const item = readout(indexScore(value),label);
+    if (band && value != null) item.lastChild.append(metricCell({value:'',status:band[0],tone:band[1]}));
+    return item;
+  };
+  const panel = add(el('section','technical-panel backlink-panel'),h('Backlinks'),meta('Crawly independent index'),
+    add(el('dl','metric-list'),readout(count(offpage?.total_links),'Indexed backlinks'),readout(count(offpage?.referring_domains),'Referring domains'),
+      scored(offpage?.authority_score,'Domain authority score',authorityBand(offpage?.authority_score)),
+      scored(offpage?.spam_score,'Spam score',spamBand(offpage?.spam_risk))),
+    add(el('details','scope-details'),el('summary','','About authority and spam scores'),
+      detail('Domain authority score','Crawly estimates a website’s relative authority from its backlink profile. Higher scores generally indicate a stronger link profile.'),
+      detail('Spam score','Crawly estimates potentially risky patterns in the backlink profile. Lower scores generally indicate fewer concerning signals.'),
+      p('These third-party estimates use a 0–100 scale. Google ranking metrics and penalties are assessed separately.')));
+  if (offpage?.coverage) panel.append(p(offpage.coverage));
+  if (offpage?.total_links === 0) panel.append(p('Crawly found zero links in its index for this lookup. The index covers a subset of the web.'));
+  const rows = referringDomains(offpage).slice(0,3);
+  if (rows.length) {
+    const hasSourceUrl = rows.some(row => row.source_url);
+    const cols = [
+      ['Referring domain',row => row.source_domain],
+      ...(hasSourceUrl ? [['Source page',row => row.source_url && /^https?:\/\//i.test(row.source_url)
+        ? link(row.source_url,row.source_url,'backlink-source') : 'N/A']] : []),
+      ...[['Links','link_count',count],['Domain rating','domain_rating',indexScore],['PageRank rank','pagerank_rank',count],['Harmonic rank','harmonic_rank',count],['Quality','quality_rating',value=>value]]
+        .filter(([,key]) => rows.some(row => row[key] != null)).map(([label,key,format]) => [label,row=>format(row[key]) ?? 'N/A']),
+      ...(rows.some(row=>row.is_toxic || row.is_suspicious) ? [['Provider flags',row=>row.is_toxic ? 'Toxic' : row.is_suspicious ? 'Suspicious' : '—']] : [])
+    ];
+    const cells = (tag,values) => add(el('tr'),...values.map(value => typeof value === 'string' ? el(tag,'',value) : add(el(tag),value)));
+    panel.append(h(hasSourceUrl ? 'Top backlink sources' : 'Top referring domains'),
+      add(el('div','technical-table'),add(el('table'),add(el('thead'),cells('th',cols.map(([label])=>label))),
+        add(el('tbody'),...rows.map(row=>cells('td',cols.map(([,read])=>read(row))))))));
+  } else if (offpage?.total_links !== 0) panel.append(p('This report has no verified referring-domain records to show.'));
+  const lockedCount = Math.max(0,Math.min(5,offpage?.locked_count ?? 0));
+  const lock = el('div','backlink-upgrade');
+  if (lockedCount) {
+    const specimen = el('div','technical-specimen');
+    specimen.setAttribute('aria-hidden','true');
+    for (let i=0;i<lockedCount;i++) specimen.append(add(el('div','specimen-row'),el('span','specimen-medium'),el('span'),el('span')));
+    lock.append(specimen);
+  }
+  lock.append(add(el('div','technical-glass'),h('See the full picture.'),
+    p('Request a deeper analysis of your backlink profile, referring domains and opportunities to strengthen search visibility.'),
+    ...(lockedCount ? [meta(lockedCount + (lockedCount === 1 ? ' additional source available' : ' additional sources available'))] : []),
+    button('Request a Pro Audit','primary',() => openPro('backlinks'))));
+  return add(panel,lock);
+}
+
+function technical(report, openPro) {
+  const {mobile,desktop,offpage} = report.measured_evidence;
+  const readings = Object.entries(lighthouseCategories).map(([key,[label,description]]) =>
+    metricRow(label,description,lighthouseScore(mobile?.[key]),lighthouseScore(desktop?.[key])));
+  const labRows = Object.entries(labMetrics).filter(([key]) => !['speed_index_ms','tti_ms'].includes(key) || mobile?.[key] != null || desktop?.[key] != null)
+    .map(([key,[label,description]]) => metricRow(label,description,labValue(key,mobile?.[key],'mobile'),labValue(key,desktop?.[key],'desktop')));
+  const table = rows => add(el('div','technical-table'),add(el('table'),add(el('thead'),add(el('tr'),
+    ...['Metric','Mobile','Desktop'].map(label => el('th','',label)))),add(el('tbody'),...rows)));
+  const performance = add(el('section','technical-panel'),h('Lighthouse scores'),table(readings),h('Page-load lab measurements'),table(labRows),
+    add(el('details','scope-details'),el('summary','','How to read these results'),
+      p('Lighthouse uses a controlled lab test. Scores of 90–100 are good, 50–89 need improvement and 0–49 are poor. The LCP, FCP and CLS comparisons use general experience benchmarks. TBT and Speed Index use device-specific Lighthouse lab benchmarks.')),
+    ...(report.strategy.commentary?.performance ? [detail('Performance analysis',report.strategy.commentary.performance)] : []),
+    ...[mobile,desktop].flatMap((data,index) => data?.measured_at ?
+      [meta((index===0 ? 'Mobile' : 'Desktop') + ' provider run · ' + data.status + ' · ' + data.measured_at)] : []));
+  const visibility = backlinkPanel(offpage,openPro);
+  for (const [key,label] of [['seo','SEO recommendations'],['backlinks','Backlink analysis']]) {
+    if (report.strategy.commentary?.[key]) visibility.append(detail(label,report.strategy.commentary[key]));
+  }
+  for (const correction of report.corrections ?? []) {
+    (correction.section === 'offpage' ? visibility : performance).append(
+      detail('Manually verified correction · ' + correction.section,correction.reason),
+      meta('Source · ' + correction.source_url + ' · ' + new Date(correction.recorded_at).toLocaleDateString('en-AU')));
+  }
+  return add(el('div'),heading('A healthier foundation.','Lab measurements and search diagnostics from the pages in scope.'),
+    add(el('div','technical-grid'),performance,visibility));
+}
+
+function comprehensiveAudit(report, openPro) {
   const keys = captureKeys(report);
   const capture = keys.find(key => key !== 'mobile') ?? keys[0];
   const video = add(el('div', 'premiere-video'),
@@ -340,7 +384,7 @@ function comprehensiveAudit(report) {
     add(el('div', 'premiere-caption'), el('h3', '', 'Personalised video walkthrough'),
       p('See the pages we would change and hear how we’d approach each improvement.')));
   video.querySelector('.premiere-screen').setAttribute('aria-hidden', 'true');
-  const scope = add(el('details', 'premium-scope'), el('summary', 'premium-button', 'Explore the comprehensive audit'),
+  const scope = add(el('details', 'premium-scope'), el('summary', 'quiet', 'See the proposed scope'),
     add(el('div', 'premium-scope-body'), el('h3', '', 'Your 30 / 60 / 90-day plan'),
       add(el('ol', 'plan-timeline'),
         ...[
@@ -353,10 +397,10 @@ function comprehensiveAudit(report) {
   return add(el('aside', 'comprehensive premium-surface'), add(el('div', 'comprehensive-copy'),
     el('h2', '', 'Turn this review into a plan.'),
     p('The comprehensive audit pairs a tailored 30 / 60 / 90-day plan with a personalised video walkthrough. See what to fix first, what to test, and how to measure the changes.')),
-    scope, video);
+    buttons(button('Request a Pro Audit','premium-button',()=>openPro('roadmap'))),scope,video);
 }
 
-function nextSteps(report) {
+function nextSteps(report, openPro) {
   const actions = el('div', 'road');
   for (const item of roadmap(report)) {
     actions.append(add(el('article', 'roaditem'), add(el('div'), el('strong', item.priority === 'Now' ? 'priority' : '', item.priority), meta('Effort · ' + item.effort)),
@@ -374,15 +418,15 @@ function nextSteps(report) {
     ...report.evidence.map(source => el('li', '', source.id + ' · ' + source.label + ' (' + source.kind + ')'))));
   const roadmapColumn = add(el('div', 'roadmap-column'), h('Your priorities'), actions, limitations,
     buttons(button('Print / save report', 'quiet', () => window.print())));
-  const premium = comprehensiveAudit(report);
+  const premium = comprehensiveAudit(report,openPro);
   const header = heading('Make the next move count.', 'Start with the changes and investigations supported by the evidence.');
-  header.append(button('Jump to the comprehensive audit', 'report-jump', () => premium.querySelector('summary').focus()));
   return add(el('div'), header, add(el('div', 'roadmap-layout'), roadmapColumn, premium));
 }
 
-export function mountReport(root, report, { reviewUrl, preview = false } = {}) {
+export function mountReport(root, report, { reviewUrl, preview = false, revision, submitPro } = {}) {
   document.title = report.client_name + ' | Website Experience Audit | Quack Studios';
   const scores = scoreReport(report);
+  const pro = proDialog(report,revision,submitPro);
   let current = -1;
   const locationState = () => location.hash.slice(1).split('/');
   const status = el('span', 'chapter-position');
@@ -404,7 +448,7 @@ export function mountReport(root, report, { reviewUrl, preview = false } = {}) {
   const scenes = [
     cover(report, () => go(1)), executive(report, scores), scoring(report, scores),
     visual(report, locationState()[1], key => history.replaceState(null, '', '#evidence/' + key)),
-    strategy(report), technical(report, openComprehensive), nextSteps(report)
+    strategy(report), technical(report,pro.open), nextSteps(report,pro.open)
   ].map((content, index) => {
     const scene = add(el('section', 'scene scene-' + chapters[index][0]), content);
     scene.tabIndex = -1;
@@ -420,13 +464,7 @@ export function mountReport(root, report, { reviewUrl, preview = false } = {}) {
     container.append(control);
     return control;
   }));
-  root.append(add(el('div', 'report-layout'), rail, main), footer, panel);
-  function openComprehensive() {
-    go(chapters.findIndex(([key]) => key === 'roadmap'));
-    const scope = main.querySelector('#comprehensive-scope');
-    scope.open = true;
-    requestAnimationFrame(() => scope.querySelector('summary').focus());
-  }
+  root.append(add(el('div', 'report-layout'), rail, main), footer, panel, pro.dialog);
   function go(index, write = true, focus = true) {
     if (!scenes[index]) return;
     if (index === current) {

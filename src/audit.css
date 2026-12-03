@@ -303,7 +303,10 @@ textarea{resize:vertical}
   .chapter-position{font-size:.75rem}
   .roaditem{grid-template-columns:1fr;gap:8px}
 }
-@media(max-width:360px){.masthead .mode-label{display:none}}
+@media(max-width:360px){
+  .masthead .mode-label{display:none}
+  .masthead .mast-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{
   @page{margin:15mm}
